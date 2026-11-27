@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>Luta 3D - Corrigido</title>
+<title>Luta 3D</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { overflow: hidden; background: #000; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; user-select: none; }
@@ -62,14 +62,14 @@
     border: 2px solid #ff4444; border-radius: 12px; cursor: pointer;
     transition: all 0.2s; letter-spacing: 1px;
   }
-  .mode-btn:hover { transform: translateY(-4px) scale(1.03); box-shadow: 0 12px 30px rgba(255,68,68,0.5); background: linear-gradient(135deg, rgba(255,68,68,0.6), rgba(180,30,30,0.8)); }
+  .mode-btn:hover { transform: translateY(-4px) scale(1.03); box-shadow: 0 12px 30px rgba(255,68,68,0.5); }
   .mode-btn.cpu { background: linear-gradient(135deg, rgba(68,170,255,0.3), rgba(30,80,180,0.5)); border-color: #44aaff; }
-  .mode-btn.cpu:hover { box-shadow: 0 12px 30px rgba(68,170,255,0.5); background: linear-gradient(135deg, rgba(68,170,255,0.6), rgba(30,80,180,0.8)); }
+  .mode-btn.cpu:hover { box-shadow: 0 12px 30px rgba(68,170,255,0.5); }
   .mode-btn .icon { font-size: 32px; display: block; margin-bottom: 8px; }
   .mode-btn .label { display: block; font-size: 16px; }
   .mode-btn .desc { display: block; font-size: 11px; color: #aaa; font-weight: normal; margin-top: 4px; }
 
-  #diffPanel { display: none; flex-direction: column; align-items: center; margin-bottom: 20px; animation: fadeIn 0.3s; }
+  #diffPanel { display: none; flex-direction: column; align-items: center; margin-bottom: 20px; }
   #diffPanel.show { display: flex; }
   #diffPanel h3 { font-size: 14px; color: #aaa; font-weight: normal; letter-spacing: 2px; margin-bottom: 12px; }
   .diff-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
@@ -78,7 +78,6 @@
   .diff-btn.easy { border-color: #4ade80; } .diff-btn.easy:hover { background: rgba(74,222,128,0.2); }
   .diff-btn.medium { border-color: #facc15; } .diff-btn.medium:hover { background: rgba(250,204,21,0.2); }
   .diff-btn.hard { border-color: #ff4444; } .diff-btn.hard:hover { background: rgba(255,68,68,0.2); }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
   #keyGuide {
     background: rgba(0,0,0,0.5); border: 1px solid #333; border-radius: 10px;
@@ -184,10 +183,9 @@
       <div class="guide-row"><span>Chute</span><div class="keys"><kbd>L</kbd></div></div>
       <div class="guide-row"><span>Especial</span><div class="keys"><kbd>;</kbd></div></div>
     </div>
-    <div class="guide-hint">Especial tem cooldown de 5s · No modo vs Robô, você controla o Jogador 2</div>
+    <div class="guide-hint">No modo vs Robô, você controla o Jogador 2 (azul)</div>
   </div>
-
-  <div id="loading">Carregando engine 3D...</div>
+  <div id="loading" style="color:#888; font-size:14px; margin-top:20px;">Carregando...</div>
 </div>
 
 <div id="result">
@@ -202,116 +200,83 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 // ============================================================
-//  SETUP BÁSICO (Câmera, Cena, Renderer)
+// CONFIGURAÇÃO BÁSICA
 // ============================================================
 const canvas = document.getElementById('gameCanvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x1a0a2e, 15, 45);
+scene.fog = new THREE.Fog(0x1a0a2e, 20, 50);
 
+// CÂMERA CORRIGIDA
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 100);
-camera.position.set(0, 10, 15);
+camera.position.set(0, 12, 18);
 camera.lookAt(0, 1.5, 0);
 
-// Luzes
-scene.add(new THREE.AmbientLight(0x404070, 0.9));
-const sunLight = new THREE.DirectionalLight(0xffeedd, 1.2);
-sunLight.position.set(5, 12, 6);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.width = 1024;
-sunLight.shadow.mapSize.height = 1024;
-sunLight.shadow.camera.left = -12; sunLight.shadow.camera.right = 12;
-sunLight.shadow.camera.top = 12; sunLight.shadow.camera.bottom = -12;
-scene.add(sunLight);
-const fillLight = new THREE.DirectionalLight(0x4466ff, 0.6);
-fillLight.position.set(-6, 5, -6);
-scene.add(fillLight);
-const rimLight = new THREE.PointLight(0xff6644, 1.2, 20);
-rimLight.position.set(0, 5, -8);
-scene.add(rimLight);
+// LUZES
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const sun = new THREE.DirectionalLight(0xffeedd, 1.0);
+sun.position.set(5, 15, 10);
+sun.castShadow = true;
+scene.add(sun);
 
 // ============================================================
-//  ARENA
+// ARENA
 // ============================================================
-const animatedCrystals = [];
-function buildArena() {
+function createArena() {
   const floor = new THREE.Mesh(
-    new THREE.CircleGeometry(9, 64),
-    new THREE.MeshStandardMaterial({ color: 0x2a1a3e, roughness: 0.7, metalness: 0.3 })
+    new THREE.CircleGeometry(9, 32),
+    new THREE.MeshStandardMaterial({ color: 0x2a1a3e })
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
 
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(8.5, 9.5, 64),
-    new THREE.MeshStandardMaterial({ color: 0xff4444, emissive: 0xff2200, emissiveIntensity: 0.5, side: THREE.DoubleSide })
+    new THREE.RingGeometry(8.5, 9.5, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff4444 })
   );
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01;
   scene.add(ring);
 
-  const grid = new THREE.GridHelper(18, 20, 0x664488, 0x332255);
-  grid.position.y = 0.02;
-  scene.add(grid);
-
+  // Pilares
   for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * Math.PI * 2;
     const r = 9;
     const pillar = new THREE.Mesh(
       new THREE.CylinderGeometry(0.15, 0.25, 3, 8),
-      new THREE.MeshStandardMaterial({ color: 0x555577, emissive: 0x222244, emissiveIntensity: 0.5 })
+      new THREE.MeshStandardMaterial({ color: 0x555577 })
     );
     pillar.position.set(Math.cos(angle) * r, 1.5, Math.sin(angle) * r);
-    pillar.castShadow = true;
     scene.add(pillar);
 
     const top = new THREE.Mesh(
       new THREE.SphereGeometry(0.25, 12, 12),
-      new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xff6600, emissiveIntensity: 1.5 })
+      new THREE.MeshBasicMaterial({ color: 0xffaa44 })
     );
     top.position.set(Math.cos(angle) * r, 3.2, Math.sin(angle) * r);
     scene.add(top);
   }
-
-  for (let i = 0; i < 4; i++) {
-    const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const r = 10;
-    const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.6),
-      new THREE.MeshStandardMaterial({ color: 0x8844ff, emissive: 0x4422aa, emissiveIntensity: 0.8, transparent: true, opacity: 0.7 })
-    );
-    crystal.position.set(Math.cos(angle) * r, 4, Math.sin(angle) * r);
-    crystal.rotation.y = angle;
-    crystal.userData.baseY = 4;
-    crystal.userData.phase = Math.random() * Math.PI * 2;
-    scene.add(crystal);
-    animatedCrystals.push(crystal);
-  }
 }
-buildArena();
+createArena();
 
 // ============================================================
-//  RIG DOS LUTADORES
+// CRIAR LUTADOR (RIG COMPLETO)
 // ============================================================
 function createFighter(color, accentColor) {
   const root = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.4 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, emissive: accentColor, emissiveIntensity: 0.5 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.2 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+  const accentMat = new THREE.MeshBasicMaterial({ color: accentColor });
 
   const hips = new THREE.Group();
   hips.position.y = 1.05;
   root.add(hips);
 
-  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.35, 0.45), darkMat);
-  pelvis.castShadow = true;
-  hips.add(pelvis);
+  hips.add(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.35, 0.45), darkMat));
 
   const torso = new THREE.Group();
   torso.position.y = 0.15;
@@ -319,9 +284,8 @@ function createFighter(color, accentColor) {
 
   const chest = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.95, 0.55), bodyMat);
   chest.position.y = 0.55;
-  chest.castShadow = true;
   torso.add(chest);
-
+  
   const chestAccent = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.4, 0.05), accentMat);
   chestAccent.position.set(0, 0.65, 0.3);
   torso.add(chestAccent);
@@ -332,9 +296,9 @@ function createFighter(color, accentColor) {
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), bodyMat);
   head.position.y = 0.3;
-  head.castShadow = true;
   neck.add(head);
 
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
   eyeL.position.set(-0.12, 0.34, 0.28);
   neck.add(eyeL);
@@ -346,17 +310,16 @@ function createFighter(color, accentColor) {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.55, 0.9, 0);
     torso.add(shoulder);
-    const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.5, 0.22), bodyMat);
-    upperArm.position.y = -0.25; upperArm.castShadow = true; shoulder.add(upperArm);
-    const elbow = new THREE.Group();
-    elbow.position.y = -0.5; shoulder.add(elbow);
-    const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.45, 0.2), bodyMat);
-    lowerArm.position.y = -0.22; lowerArm.castShadow = true; elbow.add(lowerArm);
-    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), accentMat);
-    fist.position.y = -0.48; elbow.add(fist);
-    return { shoulder, elbow, fist };
-  }
+    shoulder.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.5, 0.22), bodyMat)).position.y = -0.25;
 
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.5;
+    shoulder.add(elbow);
+    elbow.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.45, 0.2), bodyMat)).position.y = -0.22;
+    elbow.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), accentMat)).position.y = -0.48;
+    
+    return { shoulder, elbow };
+  }
   const armL = makeArm(-1);
   const armR = makeArm(1);
 
@@ -364,29 +327,29 @@ function createFighter(color, accentColor) {
     const hip = new THREE.Group();
     hip.position.set(side * 0.22, -0.05, 0);
     hips.add(hip);
-    const upperLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.55, 0.32), darkMat);
-    upperLeg.position.y = -0.28; upperLeg.castShadow = true; hip.add(upperLeg);
-    const knee = new THREE.Group();
-    knee.position.y = -0.55; hip.add(knee);
-    const lowerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.28), darkMat);
-    lowerLeg.position.y = -0.25; lowerLeg.castShadow = true; knee.add(lowerLeg);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.45), accentMat);
-    foot.position.set(0, -0.52, 0.08); knee.add(foot);
-    return { hip, knee, foot };
-  }
+    hip.add(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.55, 0.32), darkMat)).position.y = -0.28;
 
+    const knee = new THREE.Group();
+    knee.position.y = -0.55;
+    hip.add(knee);
+    knee.add(new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.28), darkMat)).position.y = -0.25;
+    knee.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.45), accentMat)).position.y = -0.52;
+
+    return { hip, knee };
+  }
   const legL = makeLeg(-1);
   const legR = makeLeg(1);
 
+  // Sombra fake
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.65, 20),
+    new THREE.CircleGeometry(0.65, 16),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4 })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.03;
+  shadow.position.y = 0.02;
   root.add(shadow);
 
-  root.userData = { rig: { hips, torso, neck, head, armL, armR, legL, legR, shadow } };
+  root.userData.rig = { hips, torso, head, armL, armR, legL, legR };
   return root;
 }
 
@@ -396,213 +359,33 @@ scene.add(fighterP1);
 scene.add(fighterP2);
 
 // ============================================================
-//  POSES DE ANIMAÇÃO
-// ============================================================
-const BASE_POSE = {
-  hipY: 1.05, hipRotX: 0, hipRotZ: 0,
-  torsoRotX: 0, torsoRotY: 0, torsoRotZ: 0,
-  headRotX: 0, headRotY: 0, headRotZ: 0,
-  armL_shoulderX: 0, armL_shoulderZ: 0.1, armL_elbowX: -0.3,
-  armR_shoulderX: 0, armR_shoulderZ: -0.1, armR_elbowX: -0.3,
-  legL_hipX: 0, legL_kneeX: 0, legR_hipX: 0, legR_kneeX: 0,
-  rootY: 0, rootTilt: 0
-};
-
-function poseClone(p) { return Object.assign({}, p); }
-function lerp(a, b, t) { return a + (b - a) * t; }
-function lerpPose(current, target, t) {
-  for (const k in target) {
-    if (current[k] === undefined) current[k] = target[k];
-    else current[k] = lerp(current[k], target[k], t);
-  }
-}
-
-const ANIM = {
-  idle(t) {
-    const breathe = Math.sin(t * 2.5) * 0.03;
-    const sway = Math.sin(t * 1.3) * 0.02;
-    return Object.assign(poseClone(BASE_POSE), {
-      hipY: 1.05 + breathe, armL_shoulderX: sway, armR_shoulderX: -sway,
-      armL_shoulderZ: 0.15, armR_shoulderZ: -0.15, armL_elbowX: -0.5, armR_elbowX: -0.5,
-      legL_hipX: sway * 0.5, legR_hipX: -sway * 0.5, headRotX: Math.sin(t * 0.7) * 0.05
-    });
-  },
-  walk(t, dir) {
-    const cycle = t * 10;
-    const swing = Math.sin(cycle) * 0.7;
-    const swing2 = Math.cos(cycle) * 0.7;
-    return Object.assign(poseClone(BASE_POSE), {
-      hipY: 1.02 + Math.abs(Math.sin(cycle)) * 0.05,
-      legL_hipX: swing, legR_hipX: -swing,
-      legL_kneeX: Math.max(0, -swing) * 0.8, legR_kneeX: Math.max(0, swing) * 0.8,
-      armL_shoulderX: -swing2 * 0.6, armR_shoulderX: swing2 * 0.6,
-      armL_elbowX: -0.6, armR_elbowX: -0.6,
-      torsoRotY: Math.sin(cycle) * 0.08, torsoRotZ: Math.sin(cycle) * 0.04
-    });
-  },
-  jump(t) {
-    const up = Math.min(1, t * 2);
-    const down = Math.max(0, (t - 0.5) * 2);
-    return Object.assign(poseClone(BASE_POSE), {
-      rootY: Math.sin(t * Math.PI) * 0.2,
-      legL_hipX: -0.4 - up * 0.3, legR_hipX: 0.3 + down * 0.2,
-      legL_kneeX: 0.9, legR_kneeX: 0.3,
-      armL_shoulderX: -1.2, armR_shoulderX: -1.2,
-      armL_shoulderZ: 0.4, armR_shoulderZ: -0.4,
-      armL_elbowX: -0.4, armR_elbowX: -0.4,
-      torsoRotX: -0.15, headRotX: -0.1
-    });
-  },
-  crouch() {
-    return Object.assign(poseClone(BASE_POSE), {
-      hipY: 0.7, legL_hipX: -0.9, legR_hipX: -0.9,
-      legL_kneeX: 1.5, legR_kneeX: 1.5,
-      torsoRotX: 0.35, headRotX: 0.2,
-      armL_shoulderX: -0.4, armR_shoulderX: -0.4,
-      armL_elbowX: -0.9, armR_elbowX: -0.9
-    });
-  },
-  punch(t) {
-    let extend = 0;
-    if (t < 0.35) extend = t / 0.35 * 0.3;
-    else if (t < 0.6) extend = 0.3 + ((t - 0.35) / 0.25) * 0.7;
-    else extend = 1 - (t - 0.6) / 0.4;
-    return Object.assign(poseClone(BASE_POSE), {
-      torsoRotY: -extend * 0.4, torsoRotZ: extend * 0.1,
-      armR_shoulderX: -1.6 * extend, armR_shoulderZ: -0.15,
-      armR_elbowX: -0.3 + extend * 0.2,
-      armL_shoulderX: 0.5 * extend, armL_elbowX: -1.2,
-      hipY: 1.0 - extend * 0.02, headRotY: -extend * 0.15
-    });
-  },
-  kick(t) {
-    let extend = 0;
-    if (t < 0.4) extend = (t / 0.4) * 0.3;
-    else if (t < 0.7) extend = 0.3 + ((t - 0.4) / 0.3) * 0.7;
-    else extend = 1 - (t - 0.7) / 0.3;
-    return Object.assign(poseClone(BASE_POSE), {
-      torsoRotY: extend * 0.3, torsoRotZ: -extend * 0.2, torsoRotX: extend * 0.1,
-      legR_hipX: -1.7 * extend, legR_kneeX: 0.4 - extend * 0.4,
-      legL_hipX: extend * 0.2, legL_kneeX: 0.2,
-      armL_shoulderX: -0.6 * extend, armL_shoulderZ: 0.4,
-      armR_shoulderX: 0.5 * extend, armR_shoulderZ: -0.4,
-      hipY: 1.08 + extend * 0.05, rootTilt: extend * 0.05
-    });
-  },
-  special(t) {
-    let crouch = 0, jump = 0, swing = 0;
-    if (t < 0.25) crouch = t / 0.25;
-    else if (t < 0.55) { jump = (t - 0.25) / 0.3; swing = Math.min(1, (t - 0.25) / 0.15); }
-    else if (t < 0.8) { jump = 1 - (t - 0.55) / 0.25 * 0.3; swing = 1; }
-    else { jump = 0.7 * (1 - (t - 0.8) / 0.2); swing = 1 - (t - 0.8) / 0.2; }
-    return Object.assign(poseClone(BASE_POSE), {
-      hipY: 1.05 + jump * 0.5 - crouch * 0.4, rootY: jump * 1.2,
-      legL_hipX: -crouch * 0.8 + jump * 0.2, legR_hipX: -crouch * 0.8 + jump * 0.2,
-      legL_kneeX: crouch * 1.3 + jump * 0.5, legR_kneeX: crouch * 1.3 + jump * 0.5,
-      armR_shoulderX: -2.6 * swing, armR_shoulderZ: -0.1, armR_elbowX: -0.1,
-      armL_shoulderX: 1.2 * swing, armL_elbowX: -1.5,
-      torsoRotZ: swing * 0.3, torsoRotX: -swing * 0.3, headRotX: -swing * 0.2
-    });
-  },
-  hit(t) {
-    const shake = Math.sin(t * 50) * (1 - t) * 0.1;
-    return Object.assign(poseClone(BASE_POSE), {
-      torsoRotX: -0.3 * (1 - t), torsoRotZ: 0.2 * (1 - t),
-      headRotX: -0.5 * (1 - t), headRotZ: shake,
-      armL_shoulderX: 0.4 * (1 - t), armR_shoulderX: 0.6 * (1 - t),
-      armL_shoulderZ: 0.5, armR_shoulderZ: -0.5,
-      armL_elbowX: -1.0, armR_elbowX: -1.0,
-      hipY: 1.05 - 0.05 * (1 - t), legL_kneeX: 0.3, legR_kneeX: 0.3
-    });
-  },
-  knockdown(t) {
-    const fall = Math.min(1, t * 1.5);
-    return Object.assign(poseClone(BASE_POSE), {
-      rootY: -fall * 0.7, rootTilt: fall * Math.PI / 2,
-      hipY: 1.05 - fall * 0.3, torsoRotX: -fall * 0.2,
-      legL_hipX: fall * 0.6, legR_hipX: fall * 0.4,
-      legL_kneeX: 0.5, legR_kneeX: 0.7,
-      armL_shoulderX: -fall * 0.5, armR_shoulderX: -fall * 0.3,
-      armL_shoulderZ: 0.8, armR_shoulderZ: -0.8,
-      armL_elbowX: -0.6, armR_elbowX: -0.6, headRotX: fall * 0.2
-    });
-  },
-  victory(t) {
-    const pump = Math.sin(t * 6) * 0.5 + 0.5;
-    return Object.assign(poseClone(BASE_POSE), {
-      hipY: 1.05 + Math.abs(Math.sin(t * 3)) * 0.05,
-      armL_shoulderX: -2.8, armR_shoulderX: -2.8,
-      armL_shoulderZ: 0.3, armR_shoulderZ: -0.3,
-      armL_elbowX: -0.2 - pump * 0.3, armR_elbowX: -0.2 - pump * 0.3,
-      torsoRotY: Math.sin(t * 2) * 0.15, headRotX: -0.2
-    });
-  }
-};
-
-function applyPose(mesh, pose) {
-  const r = mesh.userData.rig;
-  r.hips.position.y = pose.hipY;
-  r.hips.rotation.x = pose.hipRotX || 0;
-  r.hips.rotation.z = pose.hipRotZ || 0;
-  r.torso.rotation.x = pose.torsoRotX || 0;
-  r.torso.rotation.y = pose.torsoRotY || 0;
-  r.torso.rotation.z = pose.torsoRotZ || 0;
-  r.head.rotation.x = pose.headRotX || 0;
-  r.head.rotation.y = pose.headRotY || 0;
-  r.head.rotation.z = pose.headRotZ || 0;
-  r.armL.shoulder.rotation.x = pose.armL_shoulderX || 0;
-  r.armL.shoulder.rotation.z = pose.armL_shoulderZ || 0;
-  r.armL.elbow.rotation.x = pose.armL_elbowX || 0;
-  r.armR.shoulder.rotation.x = pose.armR_shoulderX || 0;
-  r.armR.shoulder.rotation.z = pose.armR_shoulderZ || 0;
-  r.armR.elbow.rotation.x = pose.armR_elbowX || 0;
-  r.legL.hip.rotation.x = pose.legL_hipX || 0;
-  r.legL.knee.rotation.x = pose.legL_kneeX || 0;
-  r.legR.hip.rotation.x = pose.legR_hipX || 0;
-  r.legR.knee.rotation.x = pose.legR_kneeX || 0;
-}
-
-// ============================================================
-//  ESTADO GLOBAL
+// LÓGICA DO JOGO
 // ============================================================
 const state = {
-  mode: null, difficulty: 'medium', running: false, round: 1, timer: 60,
-  p1: null, p2: null, keys: {}, roundOver: false, cpuThinkTimer: 0
+  running: false,
+  roundOver: false,
+  mode: 'local',
+  round: 1,
+  timer: 60,
+  keys: {},
+  p1: {
+    mesh: fighterP1, x: -3, y: 0, z: 0, vx: 0, vy: 0, facing: 1, hp: 100,
+    state: 'idle', stateTimer: 0, animTime: 0, attackCooldown: 0, specialCooldown: 0, crouching: false,
+    currentPose: {}
+  },
+  p2: {
+    mesh: fighterP2, x: 3, y: 0, z: 0, vx: 0, vy: 0, facing: -1, hp: 100,
+    state: 'idle', stateTimer: 0, animTime: 0, attackCooldown: 0, specialCooldown: 0, crouching: false,
+    currentPose: {}
+  }
 };
 
-function makeFighterState(mesh, startX, facing) {
-  return {
-    mesh, x: startX, z: 0, vx: 0, vz: 0, y: 0, vy: 0, facing,
-    hp: 100, state: 'idle', stateTimer: 0, animTime: 0,
-    attackCooldown: 0, specialCooldown: 0, hitFlash: 0, crouching: false,
-    currentPose: poseClone(BASE_POSE),
-    crouchTimer: 0
-  };
-}
-
-// Inicializa o estado dos jogadores IMEDIATAMENTE para não bugar o loop
-state.p1 = makeFighterState(fighterP1, -3, 1);
-state.p2 = makeFighterState(fighterP2, 3, -1);
-fighterP1.position.set(-3, 0, 0);
-fighterP2.position.set(3, 0, 0);
-
-function resetRound() {
-  state.p1 = makeFighterState(fighterP1, -3, 1);
-  state.p2 = makeFighterState(fighterP2, 3, -1);
-  state.timer = 60; state.roundOver = false;
-  fighterP1.position.set(-3, 0, 0); fighterP2.position.set(3, 0, 0);
-  fighterP1.rotation.set(0, 0, 0); fighterP2.rotation.set(0, 0, 0);
-  fighterP1.scale.set(1,1,1); fighterP2.scale.set(1,1,1);
-  updateHUD();
-}
-
-// ============================================================
-//  INPUT E MENU
-// ============================================================
+// INPUTS
 document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   state.keys[k] = true;
-  if ([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) e.preventDefault();
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+  
   if (!state.running || state.roundOver) return;
   if (k === 'f') tryAttack(state.p1, 'punch');
   if (k === 'g') tryAttack(state.p1, 'kick');
@@ -615,44 +398,187 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('keyup', e => { state.keys[e.key.toLowerCase()] = false; });
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-function showDifficulty() { document.getElementById('diffPanel').classList.add('show'); }
-
-function startGame(mode, diff) {
-  state.mode = mode; state.difficulty = diff || 'medium'; state.round = 1;
-  state.roundOver = false; state.running = false;
-  document.getElementById('menu').classList.add('hide');
-  document.getElementById('result').classList.remove('show');
-  document.getElementById('hud').classList.add('show');
-  document.getElementById('controls').classList.add('show');
-  document.getElementById('nameP1').textContent = 'JOGADOR 1';
-  document.getElementById('nameP2').textContent = mode === 'cpu' ? 'ROBÔ' : 'JOGADOR 2';
-  document.getElementById('p2CtrlTitle').textContent = mode === 'cpu' ? 'VOCÊ' : 'JOGADOR 2';
-  if (mode === 'cpu') {
-    if (diff === 'easy') { state.cpuSpeed = 0.05; state.cpuAggression = 0.4; state.cpuReaction = 24; state.cpuSkill = 0.3; }
-    else if (diff === 'medium') { state.cpuSpeed = 0.075; state.cpuAggression = 0.7; state.cpuReaction = 14; state.cpuSkill = 0.6; }
-    else { state.cpuSpeed = 0.1; state.cpuAggression = 0.95; state.cpuReaction = 6; state.cpuSkill = 0.9; }
+// ANIMAÇÕES BÁSICAS (Mapeamento de rotações)
+function getPose(f) {
+  const t = f.animTime;
+  let pose = {
+    hipY: 1.05, torsoX: 0, torsoY: 0, armLX: 0, armRX: 0, elbX: -0.3, legLX: 0, legRX: 0, kneeX: 0
+  };
+  
+  if (f.state === 'walk') {
+    pose.hipY = 1.02 + Math.abs(Math.sin(t * 10)) * 0.05;
+    pose.legLX = Math.sin(t * 10) * 0.7;
+    pose.legRX = -Math.sin(t * 10) * 0.7;
+    pose.kneeX = Math.max(0, -Math.sin(t * 10)) * 0.8;
+    pose.armLX = -Math.cos(t * 10) * 0.5;
+    pose.armRX = Math.cos(t * 10) * 0.5;
+    pose.torsoY = Math.sin(t * 10) * 0.1;
+  } else if (f.state === 'jump') {
+    pose.legLX = -0.5; pose.legRX = 0.4; pose.kneeX = 0.9;
+    pose.armLX = -1.2; pose.armRX = -1.2;
+  } else if (f.state === 'crouch') {
+    pose.hipY = 0.6; pose.torsoX = 0.4; pose.legLX = -0.9; pose.legRX = -0.9; pose.kneeX = 1.5;
+  } else if (f.state === 'punch') {
+    const p = 1 - (f.stateTimer / 24);
+    const ext = Math.sin(p * Math.PI);
+    pose.armRX = -1.6 * ext; pose.torsoY = -0.4 * ext;
+  } else if (f.state === 'kick') {
+    const p = 1 - (f.stateTimer / 32);
+    const ext = Math.sin(p * Math.PI);
+    pose.legRX = -1.7 * ext; pose.torsoX = 0.2 * ext;
+  } else if (f.state === 'hit') {
+    const p = f.stateTimer / 16;
+    pose.torsoX = -0.3 * p; pose.headX = -0.5 * p;
+    pose.armLX = 0.5 * p; pose.armRX = 0.5 * p;
+  } else {
+    // Idle
+    pose.hipY = 1.05 + Math.sin(t * 2) * 0.03;
+    pose.armLX = Math.sin(t * 2) * 0.1;
+    pose.armRX = -Math.sin(t * 2) * 0.1;
   }
-  resetRound();
-  startCountdown();
+  return pose;
 }
 
-function startCountdown() {
-  const el = document.getElementById('announce');
-  const steps = ['3', '2', '1', 'LUTAR!'];
-  let i = 0; state.running = false;
-  const tick = () => {
-    if (i >= steps.length) { el.classList.remove('show'); state.running = true; return; }
-    el.textContent = steps[i]; el.style.color = i === steps.length - 1 ? '#ffdd44' : '#fff';
-    el.classList.add('show'); i++;
-    setTimeout(tick, i === steps.length ? 600 : 700);
-  };
-  tick();
+function applyPose(mesh, pose) {
+  const r = mesh.userData.rig;
+  r.hips.position.y = pose.hipY;
+  r.torso.rotation.x = pose.torsoX;
+  r.torso.rotation.y = pose.torsoY;
+  r.armL.shoulder.rotation.x = pose.armLX;
+  r.armR.shoulder.rotation.x = pose.armRX;
+  r.armL.elbow.rotation.x = pose.elbX;
+  r.armR.elbow.rotation.x = pose.elbX;
+  r.legL.hip.rotation.x = pose.legLX;
+  r.legR.hip.rotation.x = pose.legRX;
+  r.legL.knee.rotation.x = pose.kneeX;
+  r.legR.knee.rotation.x = pose.kneeX;
+}
+
+function updateFighter(f, input, dt) {
+  const opp = f === state.p1 ? state.p2 : state.p1;
+  if (f.attackCooldown > 0) f.attackCooldown--;
+  if (f.specialCooldown > 0) f.specialCooldown--;
+  if (f.stateTimer > 0) {
+    f.stateTimer--;
+    if (f.stateTimer === 0 && ['punch','kick','special','hit'].includes(f.state)) f.state = 'idle';
+  }
+
+  const canMove = ['idle','walk','crouch'].includes(f.state);
+  if (canMove && input) {
+    let mx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (mx !== 0) { f.vx = mx * 0.08; f.state = 'walk'; }
+    else if (f.state === 'walk') f.state = 'idle';
+
+    if (input.jump && f.y === 0 && f.state !== 'crouch') { f.vy = 0.35; f.state = 'jump'; }
+    if (input.crouch && f.y === 0) { f.crouching = true; if(f.state === 'idle') f.state = 'crouch'; }
+    else { f.crouching = false; if(f.state === 'crouch') f.state = 'idle'; }
+  } else f.vx *= 0.8;
+
+  if (!['hit','punch','kick','special'].includes(f.state)) {
+    if (Math.abs(opp.x - f.x) > 0.3) f.facing = Math.sign(opp.x - f.x);
+  }
+
+  f.x += f.vx;
+  f.y += f.vy;
+  f.vy -= 0.025;
+  if (f.y <= 0) { f.y = 0; f.vy = 0; if (f.state === 'jump') f.state = 'idle'; }
+
+  // Limites da arena
+  if (f.x < -8) f.x = -8;
+  if (f.x > 8) f.x = 8;
+
+  f.animTime += dt * 0.03;
+  
+  // Atualiza mesh
+  f.mesh.position.x = f.x;
+  f.mesh.position.y = f.y;
+  f.mesh.rotation.y = f.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
+
+  applyPose(f.mesh, getPose(f));
+}
+
+function tryAttack(f, type) {
+  if (['punch','kick','special','hit'].includes(f.state) || f.y > 0.1) return;
+  f.state = type;
+  f.stateTimer = type === 'punch' ? 24 : (type === 'kick' ? 32 : 50);
+  f.attackCooldown = 20;
+
+  const opp = f === state.p1 ? state.p2 : state.p1;
+  setTimeout(() => {
+    if (!state.running) return;
+    const dist = Math.abs(opp.x - f.x);
+    const inFront = Math.sign(opp.x - f.x) === f.facing || dist < 0.8;
+    if (dist < 2.2 && inFront && opp.state !== 'knockdown') {
+      opp.hp = Math.max(0, opp.hp - (type === 'punch' ? 8 : (type === 'kick' ? 14 : 20)));
+      opp.state = 'hit';
+      opp.stateTimer = 15;
+      updateHUD();
+      if (opp.hp <= 0) endRound(f === state.p1 ? 1 : 2);
+    }
+  }, 150);
+}
+
+function updateCPU() {
+  const p1 = state.p1, p2 = state.p2;
+  if (['hit','punch','kick','special'].includes(p2.state)) return;
+  const dist = Math.abs(p1.x - p2.x);
+  
+  if (dist > 1.8) {
+    p2.vx = Math.sign(p1.x - p2.x) * 0.05;
+    if (p2.state !== 'walk') p2.state = 'walk';
+  } else {
+    p2.vx = 0;
+    if (p2.state === 'walk') p2.state = 'idle';
+    if (Math.random() < 0.05 && p2.attackCooldown <= 0) {
+      tryAttack(p2, Math.random() > 0.5 ? 'punch' : 'kick');
+    }
+  }
+}
+
+// HUD
+function updateHUD() {
+  document.getElementById('hpP1').style.width = state.p1.hp + '%';
+  document.getElementById('hpP2').style.width = state.p2.hp + '%';
+  document.getElementById('timer').textContent = Math.ceil(state.timer);
+}
+
+function endRound(winner) {
+  if (state.roundOver) return;
+  state.roundOver = true; state.running = false;
+  const announce = document.getElementById('announce');
+  announce.textContent = 'K.O.!';
+  announce.classList.add('show');
+  setTimeout(() => {
+    announce.classList.remove('show');
+    showResult(winner);
+  }, 2000);
+}
+
+// MENUS E BOTÕES
+function showDifficulty() { document.getElementById('diffPanel').classList.add('show'); }
+
+function startGame(mode) {
+  state.mode = mode;
+  state.p1.hp = 100; state.p2.hp = 100;
+  state.p1.x = -3; state.p2.x = 3;
+  state.roundOver = false;
+  document.getElementById('menu').classList.add('hide');
+  document.getElementById('hud').classList.add('show');
+  document.getElementById('controls').classList.add('show');
+  document.getElementById('nameP2').textContent = mode === 'cpu' ? 'ROBÔ' : 'JOGADOR 2';
+  
+  state.running = true;
+  updateHUD();
+}
+
+function showResult(winner) {
+  document.getElementById('result').classList.add('show');
+  document.getElementById('resultTitle').textContent = winner === 1 ? 'VITÓRIA!' : 'DERROTA';
+}
+
+function restartMatch() {
+  document.getElementById('result').classList.remove('show');
+  startGame(state.mode);
 }
 
 function backToMenu() {
@@ -661,288 +587,49 @@ function backToMenu() {
   document.getElementById('hud').classList.remove('show');
   document.getElementById('controls').classList.remove('show');
   document.getElementById('result').classList.remove('show');
-  document.getElementById('diffPanel').classList.remove('show');
-}
-
-function restartMatch() {
-  document.getElementById('result').classList.remove('show');
-  state.round = 1; resetRound(); startCountdown();
 }
 
 // ============================================================
-//  COMBATE E EFEITOS
-// ============================================================
-function tryAttack(f, type) {
-  if (f.state === 'punch' || f.state === 'kick' || f.state === 'special' || f.state === 'hit' || f.state === 'knockdown' || f.y > 0.1) return;
-  if (type === 'punch' && f.attackCooldown > 0) return;
-  if (type === 'kick' && f.attackCooldown > 0) return;
-  if (type === 'special' && f.specialCooldown > 0) return;
-  f.state = type; f.stateTimer = type === 'punch' ? 24 : (type === 'kick' ? 32 : 60); f.animTime = 0;
-  if (type === 'special') f.specialCooldown = 300;
-  f.attackCooldown = type === 'punch' ? 26 : (type === 'kick' ? 36 : 60);
-  const attacker = f, defender = f === state.p1 ? state.p2 : state.p1;
-  const range = type === 'punch' ? 1.9 : (type === 'kick' ? 2.2 : 2.4);
-  const dmg = type === 'punch' ? 7 : (type === 'kick' ? 12 : 20);
-  const delay = type === 'punch' ? 120 : (type === 'kick' ? 180 : 300);
-  setTimeout(() => { if (state.running) performHit(attacker, defender, range, dmg, type); }, delay);
-}
-
-function performHit(attacker, defender, range, dmg, type) {
-  if (defender.state === 'knockdown') return;
-  const dx = defender.x - attacker.x, dz = defender.z - attacker.z;
-  const dist = Math.sqrt(dx*dx + dz*dz);
-  const inFront = Math.sign(dx) === attacker.facing || dist < 0.9;
-  const heightOk = Math.abs(attacker.y - defender.y) < 1.4;
-  if (dist < range && inFront && heightOk) {
-    let finalDmg = dmg;
-    if (defender.crouching && type !== 'special') finalDmg *= 0.5;
-    defender.hp = Math.max(0, defender.hp - finalDmg);
-    defender.hitFlash = 1;
-    if (defender.hp <= 0 || (type === 'special' && defender.hp < 30)) {
-      defender.state = 'knockdown'; defender.stateTimer = 120; defender.animTime = 0;
-    } else {
-      defender.state = 'hit'; defender.stateTimer = 16; defender.animTime = 0;
-    }
-    const kb = type === 'special' ? 1.2 : (type === 'kick' ? 0.5 : 0.35);
-    defender.vx = attacker.facing * kb;
-    if (type === 'special') defender.vy = 0.4;
-    spawnHitEffect(defender.x, defender.y + 1.6, defender.z, attacker === state.p1 ? 0xff6644 : 0x44aaff, type);
-    updateHUD();
-    if (defender.hp <= 0 && !state.roundOver) setTimeout(() => endRound(attacker === state.p1 ? 1 : 2), 900);
-  }
-}
-
-const effects = [];
-function spawnHitEffect(x, y, z, color, type) {
-  const size = type === 'special' ? 0.6 : 0.35;
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 12), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
-  sphere.position.set(x, y, z); scene.add(sphere);
-  effects.push({ mesh: sphere, life: 1, maxLife: 1, type: 'hit' });
-  const count = type === 'special' ? 14 : 6;
-  for (let i = 0; i < count; i++) {
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
-    p.position.set(x, y, z);
-    const angle = Math.random() * Math.PI * 2; const speed = 0.15 + Math.random() * 0.2;
-    p.userData = { vx: Math.cos(angle) * speed, vy: Math.random() * 0.25, vz: Math.sin(angle) * speed };
-    scene.add(p); effects.push({ mesh: p, life: 0.8, maxLife: 0.8, type: 'particle' });
-  }
-}
-
-function updateEffects() {
-  for (let i = effects.length - 1; i >= 0; i--) {
-    const e = effects[i]; e.life -= 0.04;
-    if (e.type === 'hit') { e.mesh.scale.setScalar(1 + (1 - e.life / e.maxLife) * 2); e.mesh.material.opacity = e.life / e.maxLife; }
-    else {
-      e.mesh.position.x += e.mesh.userData.vx; e.mesh.position.y += e.mesh.userData.vy; e.mesh.position.z += e.mesh.userData.vz;
-      e.mesh.userData.vy -= 0.02; e.mesh.material.opacity = e.life / e.maxLife;
-    }
-    if (e.life <= 0) { scene.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.material.dispose(); effects.splice(i, 1); }
-  }
-}
-
-// ============================================================
-//  IA (CPU)
-// ============================================================
-function updateCPU() {
-  const p2 = state.p2, p1 = state.p1;
-  if (['hit','knockdown','punch','kick','special'].includes(p2.state)) return;
-  state.cpuThinkTimer--;
-  const dx = p1.x - p2.x, dist = Math.abs(dx);
-  let moveDir = 0;
-  if (dist > 2.1) moveDir = Math.sign(dx);
-  else if (dist < 1.2 && Math.random() > state.cpuAggression) moveDir = -Math.sign(dx);
-  if ((p1.state === 'punch' || p1.state === 'kick') && dist < 2.5 && Math.random() < state.cpuSkill * 0.5) {
-    p2.crouching = true; p2.crouchTimer = 20;
-  }
-  if (p2.crouchTimer > 0) { p2.crouchTimer--; if (p2.crouchTimer === 0) p2.crouching = false; }
-  if (state.cpuThinkTimer <= 0) {
-    state.cpuThinkTimer = Math.max(4, state.cpuReaction + (Math.random() * 8 - 4));
-    if (dist < 2.3 && Math.random() < state.cpuAggression) {
-      const r = Math.random();
-      if (r < 0.55) tryAttack(p2, 'punch');
-      else if (r < 0.9) tryAttack(p2, 'kick');
-      else if (p2.specialCooldown <= 0 && Math.random() < state.cpuSkill) tryAttack(p2, 'special');
-    }
-    if (Math.random() < 0.05 && p2.y === 0) p2.vy = 0.38;
-  }
-  if (moveDir) p2.vx = moveDir * state.cpuSpeed;
-}
-
-// ============================================================
-//  FÍSICA E ANIMAÇÃO
-// ============================================================
-function updateFighter(f, input, dt) {
-  const opponent = f === state.p1 ? state.p2 : state.p1;
-  if (f.attackCooldown > 0) f.attackCooldown--;
-  if (f.specialCooldown > 0) f.specialCooldown--;
-  if (f.hitFlash > 0) f.hitFlash -= 0.06;
-  if (f.stateTimer > 0) {
-    f.stateTimer--;
-    if (f.stateTimer === 0) {
-      if (['punch','kick','special','hit','jump'].includes(f.state)) { f.state = 'idle'; f.animTime = 0; }
-      else if (f.state === 'knockdown') { f.state = 'idle'; f.animTime = 0; f.y = 0; f.vy = 0; }
-    }
-  }
-  const canMove = ['idle','walk','crouch'].includes(f.state);
-  let moved = false;
-  if (canMove && input) {
-    let moveX = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    if (moveX !== 0) { f.vx = moveX * 0.09; f.state = 'walk'; moved = true; }
-    else if (f.state === 'walk') f.state = 'idle';
-    if (input.jump && f.y === 0 && f.state !== 'crouch') { f.vy = 0.38; f.state = 'jump'; f.animTime = 0; }
-    if (input.crouch && f.y === 0) {
-      f.crouching = true;
-      if (f.state === 'idle') { f.state = 'crouch'; f.animTime = 0; }
-    } else {
-      f.crouching = false;
-      if (f.state === 'crouch') { f.state = 'idle'; f.animTime = 0; }
-    }
-  } else f.vx *= 0.8;
-
-  if (!['hit','knockdown','punch','kick','special'].includes(f.state)) {
-    const ddx = opponent.x - f.x;
-    if (Math.abs(ddx) > 0.3) f.facing = Math.sign(ddx);
-  }
-  f.x += f.vx; f.z += f.vz; f.vx *= 0.85; f.vz *= 0.85;
-  f.y += f.vy; f.vy -= 0.025;
-  if (f.y <= 0) {
-    if (f.state === 'jump' && f.animTime > 0.5) f.state = 'idle';
-    f.y = 0; f.vy = 0;
-  } else {
-    if (!['jump','punch','kick','hit','special'].includes(f.state)) f.state = 'jump';
-  }
-  const r = 8; const d = Math.sqrt(f.x*f.x + f.z*f.z);
-  if (d > r) { f.x = (f.x/d)*r; f.z = (f.z/d)*r; }
-  f.animTime += dt * 0.03;
-
-  let targetPose;
-  switch (f.state) {
-    case 'walk': targetPose = ANIM.walk(f.animTime, f.facing); break;
-    case 'jump': targetPose = ANIM.jump(1 - Math.min(1, f.y / 1.5)); break;
-    case 'crouch': targetPose = ANIM.crouch(); break;
-    case 'punch': targetPose = ANIM.punch(Math.min(1, 1 - f.stateTimer / 24)); break;
-    case 'kick': targetPose = ANIM.kick(Math.min(1, 1 - f.stateTimer / 32)); break;
-    case 'special': targetPose = ANIM.special(Math.min(1, 1 - f.stateTimer / 60)); break;
-    case 'hit': targetPose = ANIM.hit(Math.min(1, 1 - f.stateTimer / 16)); break;
-    case 'knockdown': targetPose = ANIM.knockdown(Math.min(1, (1 - f.stateTimer / 120) * 3)); break;
-    case 'victory': targetPose = ANIM.victory(f.animTime); break;
-    default: targetPose = ANIM.idle(f.animTime);
-  }
-
-  const speed = ['punch','kick','special','hit'].includes(f.state) ? 0.55 : 0.35;
-  lerpPose(f.currentPose, targetPose, speed);
-  applyPose(f.mesh, f.currentPose);
-
-  f.mesh.position.x = f.x; f.mesh.position.z = f.z;
-  f.mesh.position.y = f.y + (f.currentPose.rootY || 0);
-  f.mesh.rotation.y = f.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
-  if (f.currentPose.rootTilt) f.mesh.rotation.z = f.currentPose.rootTilt * f.facing;
-  else f.mesh.rotation.z = 0;
-
-  const r2 = f.mesh.userData.rig;
-  const torsoMesh = r2.torso.children[0], headMesh = r2.head.children[0];
-  if (f.hitFlash > 0) {
-    torsoMesh.material.emissive = new THREE.Color(0xff0000); torsoMesh.material.emissiveIntensity = f.hitFlash;
-    headMesh.material.emissive = new THREE.Color(0xff0000); headMesh.material.emissiveIntensity = f.hitFlash;
-  } else {
-    torsoMesh.material.emissive = new THREE.Color(0x000000);
-    headMesh.material.emissive = new THREE.Color(0x000000);
-  }
-}
-
-// ============================================================
-//  HUD E FIM DE JOGO
-// ============================================================
-function updateHUD() {
-  document.getElementById('hpP1').style.width = state.p1.hp + '%';
-  document.getElementById('hpP2').style.width = state.p2.hp + '%';
-  document.getElementById('hpP1').className = 'hp-bar ' + (state.p1.hp < 30 ? 'yellow' : 'red');
-  document.getElementById('hpP2').className = 'hp-bar ' + (state.p2.hp < 30 ? 'yellow' : 'blue');
-  document.getElementById('timer').textContent = Math.max(0, Math.ceil(state.timer));
-  document.getElementById('roundNum').textContent = 'ROUND ' + state.round;
-}
-
-function endRound(winner) {
-  if (state.roundOver) return;
-  state.roundOver = true; state.running = false;
-  const winnerF = winner === 1 ? state.p1 : state.p2;
-  winnerF.state = 'victory'; winnerF.animTime = 0;
-  const announce = document.getElementById('announce');
-  announce.textContent = 'K.O.!';
-  announce.style.color = winner === 1 ? '#ff4444' : '#44aaff';
-  announce.classList.add('show');
-  setTimeout(() => {
-    announce.classList.remove('show');
-    if (state.round < 3) { state.round++; resetRound(); startCountdown(); }
-    else showResult(winner);
-  }, 2200);
-}
-
-function showResult(winner) {
-  const result = document.getElementById('result'), title = document.getElementById('resultTitle'), sub = document.getElementById('resultSub');
-  if (state.mode === 'cpu') {
-    if (winner === 1) { title.textContent = 'DERROTA'; title.style.color = '#ff4444'; sub.textContent = 'O robô venceu a luta'; }
-    else { title.textContent = 'VITÓRIA!'; title.style.color = '#44aaff'; sub.textContent = 'Você venceu a luta'; }
-  } else {
-    title.textContent = winner === 1 ? 'JOGADOR 1 VENCEU!' : 'JOGADOR 2 VENCEU!';
-    title.style.color = winner === 1 ? '#ff4444' : '#44aaff';
-    sub.textContent = 'Melhor de 3 rounds';
-  }
-  result.classList.add('show');
-}
-
-// ============================================================
-//  LOOP PRINCIPAL
+// LOOP DE ANIMAÇÃO 3D (AQUI ESTAVA O ERRO ANTES)
 // ============================================================
 let lastTime = performance.now();
+
 function animate() {
   requestAnimationFrame(animate);
-  const now = performance.now(); 
-  const dt = Math.min((now - lastTime) / 16.67, 3); 
+  const now = performance.now();
+  const dt = Math.min((now - lastTime) / 16.67, 3);
   lastTime = now;
-  
-  const t = now * 0.001;
-  animatedCrystals.forEach(c => { c.position.y = c.userData.baseY + Math.sin(t * 1.5 + c.userData.phase) * 0.5; c.rotation.y += 0.01; });
 
-  // Câmera
-  if (state.p1 && state.p2) {
-    const midX = (state.p1.x + state.p2.x) / 2;
-    const targetCamX = midX * 0.3;
-    camera.position.x += (targetCamX - camera.position.x) * 0.05;
-    camera.lookAt(targetCamX, 1.5, 0);
-  }
+  // Segue o jogador suavemente
+  const midX = (state.p1.x + state.p2.x) / 2;
+  camera.position.x += (midX * 0.3 - camera.position.x) * 0.05;
+  camera.lookAt(midX * 0.3, 1.5, 0);
 
-  // Atualiza Lógica dos Lutadores
   if (state.running) {
     state.timer -= dt / 60;
-    if (state.timer <= 0) {
-      state.timer = 0;
-      const w = state.p1.hp > state.p2.hp ? 1 : (state.p2.hp > state.p1.hp ? 2 : 1);
-      endRound(w);
-    }
+    if (state.timer <= 0) endRound(state.p1.hp > state.p2.hp ? 1 : 2);
     updateHUD();
-    const p1Input = { left: state.keys['a'], right: state.keys['d'], jump: state.keys['w'], crouch: state.keys['s'] };
-    let p2Input = null;
-    if (state.mode === 'local') {
-      p2Input = { left: state.keys['arrowleft'], right: state.keys['arrowright'], jump: state.keys['arrowup'], crouch: state.keys['arrowdown'] };
-    } else { 
-      updateCPU(); 
-      p2Input = { left: false, right: false, jump: false, crouch: state.p2.crouching }; 
-    }
-    updateFighter(state.p1, p1Input, dt);
-    updateFighter(state.p2, p2Input, dt);
-  } else if (state.p1 && state.p2) {
-    // Permite que as animações idle continuem mesmo com o jogo pausado/countdown
-    updateFighter(state.p1, { left:false,right:false,jump:false,crouch:false }, dt);
-    updateFighter(state.p2, { left:false,right:false,jump:false,crouch:false }, dt);
+
+    const p1In = { left: state.keys['a'], right: state.keys['d'], jump: state.keys['w'], crouch: state.keys['s'] };
+    const p2In = state.mode === 'local' ? 
+      { left: state.keys['arrowleft'], right: state.keys['arrowright'], jump: state.keys['arrowup'], crouch: state.keys['arrowdown'] } 
+      : null;
+
+    updateFighter(state.p1, p1In, dt);
+    if (state.mode === 'local') updateFighter(state.p2, p2In, dt);
+    else { updateCPU(); updateFighter(state.p2, null, dt); }
+  } else {
+    // Animação idle mesmo no menu
+    updateFighter(state.p1, { left:false, right:false, jump:false, crouch:false }, dt);
+    updateFighter(state.p2, { left:false, right:false, jump:false, crouch:false }, dt);
   }
 
-  updateEffects();
   renderer.render(scene, camera);
 }
 
-// Inicia o loop principal
+// Inicia o loop imediatamente
 animate();
+document.getElementById('loading').style.display = 'none';
 </script>
 </body>
 </html>
