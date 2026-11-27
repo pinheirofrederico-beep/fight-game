@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>Luta 3D - Animações</title>
+<title>Luta 3D - Animações (Câmera Corrigida)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { overflow: hidden; background: #000; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; user-select: none; }
@@ -103,8 +103,6 @@
 
   #announce { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: 90px; font-weight: 900; color: #ffdd44; text-shadow: 0 0 40px rgba(255,200,0,0.8); pointer-events: none; opacity: 0; z-index: 50; letter-spacing: 6px; transition: opacity 0.3s; }
   #announce.show { opacity: 1; }
-
-  #loading { color: #888; font-size: 14px; margin-top: 20px; letter-spacing: 2px; }
 </style>
 </head>
 <body>
@@ -214,10 +212,11 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x1a0a2e, 15, 40);
+scene.fog = new THREE.Fog(0x1a0a2e, 15, 45);
 
-const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 100);
-camera.position.set(0, 5, 11);
+// CÂMERA CORRIGIDA: mais alta e mais longe
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 100);
+camera.position.set(0, 9, 13);
 camera.lookAt(0, 1.5, 0);
 
 // Luzes
@@ -298,9 +297,7 @@ function buildArena() {
 buildArena();
 
 // ============================================================
-//  RIG COMPLETO DO LUTADOR
-//  Hierarquia: root -> hips -> torso -> cabeça, braços
-//              hips -> pernas (com joelhos)
+//  RIG (mantido igual)
 // ============================================================
 function createFighter(color, accentColor) {
   const root = new THREE.Group();
@@ -309,7 +306,6 @@ function createFighter(color, accentColor) {
   const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, emissive: accentColor, emissiveIntensity: 0.5 });
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.2 });
 
-  // ============ HIPS (pelve) ============
   const hips = new THREE.Group();
   hips.position.y = 1.05;
   root.add(hips);
@@ -318,7 +314,6 @@ function createFighter(color, accentColor) {
   pelvis.castShadow = true;
   hips.add(pelvis);
 
-  // ============ TORSO ============
   const torso = new THREE.Group();
   torso.position.y = 0.15;
   hips.add(torso);
@@ -332,7 +327,6 @@ function createFighter(color, accentColor) {
   chestAccent.position.set(0, 0.65, 0.3);
   torso.add(chestAccent);
 
-  // ============ PESCOÇO + CABEÇA ============
   const neck = new THREE.Group();
   neck.position.y = 1.05;
   torso.add(neck);
@@ -342,7 +336,6 @@ function createFighter(color, accentColor) {
   head.castShadow = true;
   neck.add(head);
 
-  // Olhos
   const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
   eyeL.position.set(-0.12, 0.34, 0.28);
   neck.add(eyeL);
@@ -350,67 +343,42 @@ function createFighter(color, accentColor) {
   eyeR.position.set(0.12, 0.34, 0.28);
   neck.add(eyeR);
 
-  // ============ BRAÇOS (ombro -> cotovelo -> punho) ============
   function makeArm(side) {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.55, 0.9, 0);
     torso.add(shoulder);
-
     const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.5, 0.22), bodyMat);
-    upperArm.position.y = -0.25;
-    upperArm.castShadow = true;
-    shoulder.add(upperArm);
-
+    upperArm.position.y = -0.25; upperArm.castShadow = true; shoulder.add(upperArm);
     const elbow = new THREE.Group();
-    elbow.position.y = -0.5;
-    shoulder.add(elbow);
-
+    elbow.position.y = -0.5; shoulder.add(elbow);
     const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.45, 0.2), bodyMat);
-    lowerArm.position.y = -0.22;
-    lowerArm.castShadow = true;
-    elbow.add(lowerArm);
-
+    lowerArm.position.y = -0.22; lowerArm.castShadow = true; elbow.add(lowerArm);
     const fist = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), accentMat);
-    fist.position.y = -0.48;
-    elbow.add(fist);
-
+    fist.position.y = -0.48; elbow.add(fist);
     return { shoulder, elbow, fist };
   }
 
   const armL = makeArm(-1);
   const armR = makeArm(1);
 
-  // ============ PERNAS (quadril -> joelho -> pé) ============
   function makeLeg(side) {
     const hip = new THREE.Group();
     hip.position.set(side * 0.22, -0.05, 0);
     hips.add(hip);
-
     const upperLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.55, 0.32), darkMat);
-    upperLeg.position.y = -0.28;
-    upperLeg.castShadow = true;
-    hip.add(upperLeg);
-
+    upperLeg.position.y = -0.28; upperLeg.castShadow = true; hip.add(upperLeg);
     const knee = new THREE.Group();
-    knee.position.y = -0.55;
-    hip.add(knee);
-
+    knee.position.y = -0.55; hip.add(knee);
     const lowerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.28), darkMat);
-    lowerLeg.position.y = -0.25;
-    lowerLeg.castShadow = true;
-    knee.add(lowerLeg);
-
+    lowerLeg.position.y = -0.25; lowerLeg.castShadow = true; knee.add(lowerLeg);
     const foot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.45), accentMat);
-    foot.position.set(0, -0.52, 0.08);
-    knee.add(foot);
-
+    foot.position.set(0, -0.52, 0.08); knee.add(foot);
     return { hip, knee, foot };
   }
 
   const legL = makeLeg(-1);
   const legR = makeLeg(1);
 
-  // Sombra
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.65, 20),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4 })
@@ -421,8 +389,7 @@ function createFighter(color, accentColor) {
 
   root.userData = {
     rig: { hips, torso, neck, head, armL, armR, legL, legR, shadow },
-    colors: { body: color, accent: accentColor },
-    pose: {}
+    colors: { body: color, accent: accentColor }
   };
 
   return root;
@@ -434,33 +401,19 @@ scene.add(fighterP1);
 scene.add(fighterP2);
 
 // ============================================================
-//  SISTEMA DE ANIMAÇÃO
-//  Cada lutador tem um estado de animação ("clip") que é
-//  interpolado suavemente para poses-alvo.
+//  ANIMAÇÕES (mantido igual)
 // ============================================================
-
-// Pose base (idle) - usada como referência
 const BASE_POSE = {
-  // hips
   hipY: 1.05, hipRotX: 0, hipRotZ: 0,
-  // torso
   torsoRotX: 0, torsoRotY: 0, torsoRotZ: 0,
-  // head
   headRotX: 0, headRotY: 0, headRotZ: 0,
-  // braços (rot em radianos; eixo X para frente/trás, Z para cima/baixo)
-  armL_shoulderX: 0, armL_shoulderZ: 0.1,
-  armL_elbowX: -0.3,
-  armR_shoulderX: 0, armR_shoulderZ: -0.1,
-  armR_elbowX: -0.3,
-  // pernas
-  legL_hipX: 0, legL_kneeX: 0,
-  legR_hipX: 0, legR_kneeX: 0,
-  // root offset
+  armL_shoulderX: 0, armL_shoulderZ: 0.1, armL_elbowX: -0.3,
+  armR_shoulderX: 0, armR_shoulderZ: -0.1, armR_elbowX: -0.3,
+  legL_hipX: 0, legL_kneeX: 0, legR_hipX: 0, legR_kneeX: 0,
   rootY: 0, rootTilt: 0
 };
 
 function poseClone(p) { return Object.assign({}, p); }
-
 function lerp(a, b, t) { return a + (b - a) * t; }
 function lerpPose(current, target, t) {
   for (const k in target) {
@@ -469,325 +422,192 @@ function lerpPose(current, target, t) {
   }
 }
 
-// Gera poses para cada animação. t é o progresso 0..1 (ou tempo)
 const ANIM = {
   idle(t) {
     const breathe = Math.sin(t * 2.5) * 0.03;
     const sway = Math.sin(t * 1.3) * 0.02;
     return Object.assign(poseClone(BASE_POSE), {
-      hipY: 1.05 + breathe,
-      armL_shoulderX: sway,
-      armR_shoulderX: -sway,
-      armL_shoulderZ: 0.15,
-      armR_shoulderZ: -0.15,
-      armL_elbowX: -0.5,
-      armR_elbowX: -0.5,
-      legL_hipX: sway * 0.5,
-      legR_hipX: -sway * 0.5,
-      headRotX: Math.sin(t * 0.7) * 0.05
+      hipY: 1.05 + breathe, armL_shoulderX: sway, armR_shoulderX: -sway,
+      armL_shoulderZ: 0.15, armR_shoulderZ: -0.15, armL_elbowX: -0.5, armR_elbowX: -0.5,
+      legL_hipX: sway * 0.5, legR_hipX: -sway * 0.5, headRotX: Math.sin(t * 0.7) * 0.05
     });
   },
-
   walk(t, dir) {
     const cycle = t * 10;
     const swing = Math.sin(cycle) * 0.7;
     const swing2 = Math.cos(cycle) * 0.7;
     return Object.assign(poseClone(BASE_POSE), {
       hipY: 1.02 + Math.abs(Math.sin(cycle)) * 0.05,
-      legL_hipX: swing,
-      legR_hipX: -swing,
-      legL_kneeX: Math.max(0, -swing) * 0.8,
-      legR_kneeX: Math.max(0, swing) * 0.8,
-      armL_shoulderX: -swing2 * 0.6,
-      armR_shoulderX: swing2 * 0.6,
-      armL_elbowX: -0.6,
-      armR_elbowX: -0.6,
-      torsoRotY: Math.sin(cycle) * 0.08,
-      torsoRotZ: Math.sin(cycle) * 0.04
+      legL_hipX: swing, legR_hipX: -swing,
+      legL_kneeX: Math.max(0, -swing) * 0.8, legR_kneeX: Math.max(0, swing) * 0.8,
+      armL_shoulderX: -swing2 * 0.6, armR_shoulderX: swing2 * 0.6,
+      armL_elbowX: -0.6, armR_elbowX: -0.6,
+      torsoRotY: Math.sin(cycle) * 0.08, torsoRotZ: Math.sin(cycle) * 0.04
     });
   },
-
   jump(t) {
-    // t: 0 (subindo) .. 1 (descendo)
     const up = Math.min(1, t * 2);
     const down = Math.max(0, (t - 0.5) * 2);
     return Object.assign(poseClone(BASE_POSE), {
       rootY: Math.sin(t * Math.PI) * 0.2,
-      legL_hipX: -0.4 - up * 0.3,
-      legR_hipX: 0.3 + down * 0.2,
-      legL_kneeX: 0.9,
-      legR_kneeX: 0.3,
-      armL_shoulderX: -1.2,
-      armR_shoulderX: -1.2,
-      armL_shoulderZ: 0.4,
-      armR_shoulderZ: -0.4,
-      armL_elbowX: -0.4,
-      armR_elbowX: -0.4,
-      torsoRotX: -0.15,
-      headRotX: -0.1
+      legL_hipX: -0.4 - up * 0.3, legR_hipX: 0.3 + down * 0.2,
+      legL_kneeX: 0.9, legR_kneeX: 0.3,
+      armL_shoulderX: -1.2, armR_shoulderX: -1.2,
+      armL_shoulderZ: 0.4, armR_shoulderZ: -0.4,
+      armL_elbowX: -0.4, armR_elbowX: -0.4,
+      torsoRotX: -0.15, headRotX: -0.1
     });
   },
-
   crouch() {
     return Object.assign(poseClone(BASE_POSE), {
-      hipY: 0.7,
-      legL_hipX: -0.9,
-      legR_hipX: -0.9,
-      legL_kneeX: 1.5,
-      legR_kneeX: 1.5,
-      torsoRotX: 0.35,
-      headRotX: 0.2,
-      armL_shoulderX: -0.4,
-      armR_shoulderX: -0.4,
-      armL_elbowX: -0.9,
-      armR_elbowX: -0.9
+      hipY: 0.7, legL_hipX: -0.9, legR_hipX: -0.9,
+      legL_kneeX: 1.5, legR_kneeX: 1.5,
+      torsoRotX: 0.35, headRotX: 0.2,
+      armL_shoulderX: -0.4, armR_shoulderX: -0.4,
+      armL_elbowX: -0.9, armR_elbowX: -0.9
     });
   },
-
-  // SOCO: t 0..1 (progresso do golpe)
   punch(t) {
-    // Fase: 0-0.35 carrega (puxa braço), 0.35-0.6 extende, 0.6-1 volta
     let extend = 0;
     if (t < 0.35) extend = t / 0.35 * 0.3;
     else if (t < 0.6) extend = 0.3 + ((t - 0.35) / 0.25) * 0.7;
     else extend = 1 - (t - 0.6) / 0.4;
-
-    // Braço direito soca (facing positivo)
     return Object.assign(poseClone(BASE_POSE), {
-      torsoRotY: -extend * 0.4,
-      torsoRotZ: extend * 0.1,
-      armR_shoulderX: -1.6 * extend,
-      armR_shoulderZ: -0.15,
+      torsoRotY: -extend * 0.4, torsoRotZ: extend * 0.1,
+      armR_shoulderX: -1.6 * extend, armR_shoulderZ: -0.15,
       armR_elbowX: -0.3 + extend * 0.2,
-      armL_shoulderX: 0.5 * extend,
-      armL_elbowX: -1.2,
-      hipY: 1.0 - extend * 0.02,
-      headRotY: -extend * 0.15
+      armL_shoulderX: 0.5 * extend, armL_elbowX: -1.2,
+      hipY: 1.0 - extend * 0.02, headRotY: -extend * 0.15
     });
   },
-
-  // CHUTE: chute alto com perna direita
   kick(t) {
     let extend = 0;
     if (t < 0.4) extend = (t / 0.4) * 0.3;
     else if (t < 0.7) extend = 0.3 + ((t - 0.4) / 0.3) * 0.7;
     else extend = 1 - (t - 0.7) / 0.3;
-
     return Object.assign(poseClone(BASE_POSE), {
-      torsoRotY: extend * 0.3,
-      torsoRotZ: -extend * 0.2,
-      torsoRotX: extend * 0.1,
-      legR_hipX: -1.7 * extend,
-      legR_kneeX: 0.4 - extend * 0.4,
-      legL_hipX: extend * 0.2,
-      legL_kneeX: 0.2,
-      armL_shoulderX: -0.6 * extend,
-      armL_shoulderZ: 0.4,
-      armR_shoulderX: 0.5 * extend,
-      armR_shoulderZ: -0.4,
-      hipY: 1.08 + extend * 0.05,
-      rootTilt: extend * 0.05
+      torsoRotY: extend * 0.3, torsoRotZ: -extend * 0.2, torsoRotX: extend * 0.1,
+      legR_hipX: -1.7 * extend, legR_kneeX: 0.4 - extend * 0.4,
+      legL_hipX: extend * 0.2, legL_kneeX: 0.2,
+      armL_shoulderX: -0.6 * extend, armL_shoulderZ: 0.4,
+      armR_shoulderX: 0.5 * extend, armR_shoulderZ: -0.4,
+      hipY: 1.08 + extend * 0.05, rootTilt: extend * 0.05
     });
   },
-
-  // ESPECIAL: uppercut com salto
   special(t) {
-    // t: 0..1
     let crouch = 0, jump = 0, swing = 0;
     if (t < 0.25) crouch = t / 0.25;
-    else if (t < 0.55) {
-      jump = (t - 0.25) / 0.3;
-      swing = Math.min(1, (t - 0.25) / 0.15);
-    } else if (t < 0.8) {
-      jump = 1 - (t - 0.55) / 0.25 * 0.3;
-      swing = 1;
-    } else {
-      jump = 0.7 * (1 - (t - 0.8) / 0.2);
-      swing = 1 - (t - 0.8) / 0.2;
-    }
-
+    else if (t < 0.55) { jump = (t - 0.25) / 0.3; swing = Math.min(1, (t - 0.25) / 0.15); }
+    else if (t < 0.8) { jump = 1 - (t - 0.55) / 0.25 * 0.3; swing = 1; }
+    else { jump = 0.7 * (1 - (t - 0.8) / 0.2); swing = 1 - (t - 0.8) / 0.2; }
     return Object.assign(poseClone(BASE_POSE), {
-      hipY: 1.05 + jump * 0.5 - crouch * 0.4,
-      rootY: jump * 1.2,
-      legL_hipX: -crouch * 0.8 + jump * 0.2,
-      legR_hipX: -crouch * 0.8 + jump * 0.2,
-      legL_kneeX: crouch * 1.3 + jump * 0.5,
-      legR_kneeX: crouch * 1.3 + jump * 0.5,
-      armR_shoulderX: -2.6 * swing,
-      armR_shoulderZ: -0.1,
-      armR_elbowX: -0.1,
-      armL_shoulderX: 1.2 * swing,
-      armL_elbowX: -1.5,
-      torsoRotZ: swing * 0.3,
-      torsoRotX: -swing * 0.3,
-      headRotX: -swing * 0.2
+      hipY: 1.05 + jump * 0.5 - crouch * 0.4, rootY: jump * 1.2,
+      legL_hipX: -crouch * 0.8 + jump * 0.2, legR_hipX: -crouch * 0.8 + jump * 0.2,
+      legL_kneeX: crouch * 1.3 + jump * 0.5, legR_kneeX: crouch * 1.3 + jump * 0.5,
+      armR_shoulderX: -2.6 * swing, armR_shoulderZ: -0.1, armR_elbowX: -0.1,
+      armL_shoulderX: 1.2 * swing, armL_elbowX: -1.5,
+      torsoRotZ: swing * 0.3, torsoRotX: -swing * 0.3, headRotX: -swing * 0.2
     });
   },
-
-  // Dano / hit stun
   hit(t) {
     const shake = Math.sin(t * 50) * (1 - t) * 0.1;
     return Object.assign(poseClone(BASE_POSE), {
-      torsoRotX: -0.3 * (1 - t),
-      torsoRotZ: 0.2 * (1 - t),
-      headRotX: -0.5 * (1 - t),
-      headRotZ: shake,
-      armL_shoulderX: 0.4 * (1 - t),
-      armR_shoulderX: 0.6 * (1 - t),
-      armL_shoulderZ: 0.5,
-      armR_shoulderZ: -0.5,
-      armL_elbowX: -1.0,
-      armR_elbowX: -1.0,
-      hipY: 1.05 - 0.05 * (1 - t),
-      legL_kneeX: 0.3,
-      legR_kneeX: 0.3
+      torsoRotX: -0.3 * (1 - t), torsoRotZ: 0.2 * (1 - t),
+      headRotX: -0.5 * (1 - t), headRotZ: shake,
+      armL_shoulderX: 0.4 * (1 - t), armR_shoulderX: 0.6 * (1 - t),
+      armL_shoulderZ: 0.5, armR_shoulderZ: -0.5,
+      armL_elbowX: -1.0, armR_elbowX: -1.0,
+      hipY: 1.05 - 0.05 * (1 - t), legL_kneeX: 0.3, legR_kneeX: 0.3
     });
   },
-
-  // Knockdown (cai no chão)
   knockdown(t) {
-    // t: 0..1 (cai e fica caído)
     const fall = Math.min(1, t * 1.5);
     return Object.assign(poseClone(BASE_POSE), {
-      rootY: -fall * 0.7,
-      rootTilt: fall * Math.PI / 2,
-      hipY: 1.05 - fall * 0.3,
-      torsoRotX: -fall * 0.2,
-      legL_hipX: fall * 0.6,
-      legR_hipX: fall * 0.4,
-      legL_kneeX: 0.5,
-      legR_kneeX: 0.7,
-      armL_shoulderX: -fall * 0.5,
-      armR_shoulderX: -fall * 0.3,
-      armL_shoulderZ: 0.8,
-      armR_shoulderZ: -0.8,
-      armL_elbowX: -0.6,
-      armR_elbowX: -0.6,
-      headRotX: fall * 0.2
+      rootY: -fall * 0.7, rootTilt: fall * Math.PI / 2,
+      hipY: 1.05 - fall * 0.3, torsoRotX: -fall * 0.2,
+      legL_hipX: fall * 0.6, legR_hipX: fall * 0.4,
+      legL_kneeX: 0.5, legR_kneeX: 0.7,
+      armL_shoulderX: -fall * 0.5, armR_shoulderX: -fall * 0.3,
+      armL_shoulderZ: 0.8, armR_shoulderZ: -0.8,
+      armL_elbowX: -0.6, armR_elbowX: -0.6, headRotX: fall * 0.2
     });
   },
-
-  // Vitória - comemora
   victory(t) {
     const pump = Math.sin(t * 6) * 0.5 + 0.5;
     return Object.assign(poseClone(BASE_POSE), {
       hipY: 1.05 + Math.abs(Math.sin(t * 3)) * 0.05,
-      armL_shoulderX: -2.8,
-      armR_shoulderX: -2.8,
-      armL_shoulderZ: 0.3,
-      armR_shoulderZ: -0.3,
-      armL_elbowX: -0.2 - pump * 0.3,
-      armR_elbowX: -0.2 - pump * 0.3,
-      torsoRotY: Math.sin(t * 2) * 0.15,
-      headRotX: -0.2
+      armL_shoulderX: -2.8, armR_shoulderX: -2.8,
+      armL_shoulderZ: 0.3, armR_shoulderZ: -0.3,
+      armL_elbowX: -0.2 - pump * 0.3, armR_elbowX: -0.2 - pump * 0.3,
+      torsoRotY: Math.sin(t * 2) * 0.15, headRotX: -0.2
     });
   }
 };
 
-// Aplica pose (objeto) ao rig
 function applyPose(mesh, pose) {
   const r = mesh.userData.rig;
   r.hips.position.y = pose.hipY;
   r.hips.rotation.x = pose.hipRotX || 0;
   r.hips.rotation.z = pose.hipRotZ || 0;
-
   r.torso.rotation.x = pose.torsoRotX || 0;
   r.torso.rotation.y = pose.torsoRotY || 0;
   r.torso.rotation.z = pose.torsoRotZ || 0;
-
   r.head.rotation.x = pose.headRotX || 0;
   r.head.rotation.y = pose.headRotY || 0;
   r.head.rotation.z = pose.headRotZ || 0;
-
   r.armL.shoulder.rotation.x = pose.armL_shoulderX || 0;
   r.armL.shoulder.rotation.z = pose.armL_shoulderZ || 0;
   r.armL.elbow.rotation.x = pose.armL_elbowX || 0;
-
   r.armR.shoulder.rotation.x = pose.armR_shoulderX || 0;
   r.armR.shoulder.rotation.z = pose.armR_shoulderZ || 0;
   r.armR.elbow.rotation.x = pose.armR_elbowX || 0;
-
   r.legL.hip.rotation.x = pose.legL_hipX || 0;
   r.legL.knee.rotation.x = pose.legL_kneeX || 0;
   r.legR.hip.rotation.x = pose.legR_hipX || 0;
   r.legR.knee.rotation.x = pose.legR_kneeX || 0;
-
-  // root extra (salto visual dentro da animação)
-  mesh.position.y = pose.rootY || 0;
-  // Note: mesh.position setado fora do applyPose no updateFighter
-  // então usamos um offset guardado em userData
   mesh.userData.rootYOffset = pose.rootY || 0;
   mesh.userData.rootTilt = pose.rootTilt || 0;
 }
 
 // ============================================================
-//  ESTADO DO JOGO
+//  ESTADO
 // ============================================================
 const state = {
-  mode: null,
-  difficulty: 'medium',
-  running: false,
-  round: 1,
-  timer: 60,
-  p1: null,
-  p2: null,
-  keys: {},
-  roundOver: false,
-  cpuThinkTimer: 0
+  mode: null, difficulty: 'medium', running: false, round: 1, timer: 60,
+  p1: null, p2: null, keys: {}, roundOver: false, cpuThinkTimer: 0
 };
 
 function makeFighterState(mesh, startX, facing) {
   return {
-    mesh,
-    x: startX, z: 0,
-    vx: 0, vz: 0,
-    y: 0, vy: 0,
-    facing,
-    hp: 100,
-    state: 'idle',      // idle | walk | jump | crouch | punch | kick | special | hit | knockdown | victory
-    stateTimer: 0,
-    animTime: 0,
-    attackCooldown: 0,
-    specialCooldown: 0,
-    hitFlash: 0,
-    crouching: false,
-    currentPose: poseClone(BASE_POSE),
-    targetPose: poseClone(BASE_POSE),
-    wasAirborne: false
+    mesh, x: startX, z: 0, vx: 0, vz: 0, y: 0, vy: 0, facing,
+    hp: 100, state: 'idle', stateTimer: 0, animTime: 0,
+    attackCooldown: 0, specialCooldown: 0, hitFlash: 0, crouching: false,
+    currentPose: poseClone(BASE_POSE), targetPose: poseClone(BASE_POSE),
+    crouchTimer: 0
   };
 }
 
 function resetRound() {
   state.p1 = makeFighterState(fighterP1, -3, 1);
   state.p2 = makeFighterState(fighterP2, 3, -1);
-  state.timer = 60;
-  state.roundOver = false;
-  // reset mesh transforms
-  fighterP1.position.set(-3, 0, 0);
-  fighterP2.position.set(3, 0, 0);
-  fighterP1.rotation.set(0, 0, 0);
-  fighterP2.rotation.set(0, 0, 0);
-  fighterP1.scale.set(1,1,1);
-  fighterP2.scale.set(1,1,1);
+  state.timer = 60; state.roundOver = false;
+  fighterP1.position.set(-3, 0, 0); fighterP2.position.set(3, 0, 0);
+  fighterP1.rotation.set(0, 0, 0); fighterP2.rotation.set(0, 0, 0);
+  fighterP1.scale.set(1,1,1); fighterP2.scale.set(1,1,1);
   updateHUD();
 }
 
 // ============================================================
-//  INPUT
+//  INPUT & MENU
 // ============================================================
 document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   state.keys[k] = true;
   if ([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) e.preventDefault();
-
   if (!state.running || state.roundOver) return;
-
-  // P1 attacks
   if (k === 'f') tryAttack(state.p1, 'punch');
   if (k === 'g') tryAttack(state.p1, 'kick');
   if (k === 'h') tryAttack(state.p1, 'special');
-
-  // P2 attacks (apenas no modo local; no modo CPU o robô decide)
   if (state.mode === 'local') {
     if (k === 'k') tryAttack(state.p2, 'punch');
     if (k === 'l') tryAttack(state.p2, 'kick');
@@ -802,18 +622,11 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// ============================================================
-//  MENU
-// ============================================================
 function showDifficulty() { document.getElementById('diffPanel').classList.add('show'); }
 
 function startGame(mode, diff) {
-  state.mode = mode;
-  state.difficulty = diff || 'medium';
-  state.round = 1;
-  state.roundOver = false;
-  state.running = false;
-
+  state.mode = mode; state.difficulty = diff || 'medium'; state.round = 1;
+  state.roundOver = false; state.running = false;
   document.getElementById('menu').classList.add('hide');
   document.getElementById('result').classList.remove('show');
   document.getElementById('hud').classList.add('show');
@@ -821,13 +634,11 @@ function startGame(mode, diff) {
   document.getElementById('nameP1').textContent = 'JOGADOR 1';
   document.getElementById('nameP2').textContent = mode === 'cpu' ? 'ROBÔ' : 'JOGADOR 2';
   document.getElementById('p2CtrlTitle').textContent = mode === 'cpu' ? 'VOCÊ' : 'JOGADOR 2';
-
   if (mode === 'cpu') {
     if (diff === 'easy') { state.cpuSpeed = 0.05; state.cpuAggression = 0.4; state.cpuReaction = 24; state.cpuSkill = 0.3; }
     else if (diff === 'medium') { state.cpuSpeed = 0.075; state.cpuAggression = 0.7; state.cpuReaction = 14; state.cpuSkill = 0.6; }
     else { state.cpuSpeed = 0.1; state.cpuAggression = 0.95; state.cpuReaction = 6; state.cpuSkill = 0.9; }
   }
-
   resetRound();
   startCountdown();
 }
@@ -835,18 +646,11 @@ function startGame(mode, diff) {
 function startCountdown() {
   const el = document.getElementById('announce');
   const steps = ['3', '2', '1', 'LUTAR!'];
-  let i = 0;
-  state.running = false;
+  let i = 0; state.running = false;
   const tick = () => {
-    if (i >= steps.length) {
-      el.classList.remove('show');
-      state.running = true;
-      return;
-    }
-    el.textContent = steps[i];
-    el.style.color = i === steps.length - 1 ? '#ffdd44' : '#fff';
-    el.classList.add('show');
-    i++;
+    if (i >= steps.length) { el.classList.remove('show'); state.running = true; return; }
+    el.textContent = steps[i]; el.style.color = i === steps.length - 1 ? '#ffdd44' : '#fff';
+    el.classList.add('show'); i++;
     setTimeout(tick, i === steps.length ? 600 : 700);
   };
   tick();
@@ -863,164 +667,95 @@ function backToMenu() {
 
 function restartMatch() {
   document.getElementById('result').classList.remove('show');
-  state.round = 1;
-  resetRound();
-  startCountdown();
+  state.round = 1; resetRound(); startCountdown();
 }
 
 // ============================================================
-//  COMBATE
+//  COMBATE & EFEITOS
 // ============================================================
 function tryAttack(f, type) {
-  if (f.state === 'punch' || f.state === 'kick' || f.state === 'special' ||
-      f.state === 'hit' || f.state === 'knockdown' || f.y > 0.1) return;
+  if (f.state === 'punch' || f.state === 'kick' || f.state === 'special' || f.state === 'hit' || f.state === 'knockdown' || f.y > 0.1) return;
   if (type === 'punch' && f.attackCooldown > 0) return;
   if (type === 'kick' && f.attackCooldown > 0) return;
   if (type === 'special' && f.specialCooldown > 0) return;
-
-  f.state = type;
-  f.stateTimer = type === 'punch' ? 24 : (type === 'kick' ? 32 : 60);
-  f.animTime = 0;
-  if (type === 'special') f.specialCooldown = 300; // ~5s
+  f.state = type; f.stateTimer = type === 'punch' ? 24 : (type === 'kick' ? 32 : 60); f.animTime = 0;
+  if (type === 'special') f.specialCooldown = 300;
   f.attackCooldown = type === 'punch' ? 26 : (type === 'kick' ? 36 : 60);
-
-  // Hit check no meio da animação
-  const isP1 = f === state.p1;
-  const attacker = f;
-  const defender = isP1 ? state.p2 : state.p1;
-
+  const attacker = f, defender = f === state.p1 ? state.p2 : state.p1;
   const range = type === 'punch' ? 1.9 : (type === 'kick' ? 2.2 : 2.4);
   const dmg = type === 'punch' ? 7 : (type === 'kick' ? 12 : 20);
   const delay = type === 'punch' ? 120 : (type === 'kick' ? 180 : 300);
-
-  setTimeout(() => {
-    if (!state.running) return;
-    performHit(attacker, defender, range, dmg, type);
-  }, delay);
+  setTimeout(() => { if (state.running) performHit(attacker, defender, range, dmg, type); }, delay);
 }
 
 function performHit(attacker, defender, range, dmg, type) {
   if (defender.state === 'knockdown') return;
-  const dx = defender.x - attacker.x;
-  const dz = defender.z - attacker.z;
+  const dx = defender.x - attacker.x, dz = defender.z - attacker.z;
   const dist = Math.sqrt(dx*dx + dz*dz);
   const inFront = Math.sign(dx) === attacker.facing || dist < 0.9;
   const heightOk = Math.abs(attacker.y - defender.y) < 1.4;
-
   if (dist < range && inFront && heightOk) {
     let finalDmg = dmg;
     if (defender.crouching && type !== 'special') finalDmg *= 0.5;
-
     defender.hp = Math.max(0, defender.hp - finalDmg);
     defender.hitFlash = 1;
-
-    // Reação
     if (defender.hp <= 0 || (type === 'special' && defender.hp < 30)) {
-      defender.state = 'knockdown';
-      defender.stateTimer = 120;
-      defender.animTime = 0;
+      defender.state = 'knockdown'; defender.stateTimer = 120; defender.animTime = 0;
     } else {
-      defender.state = 'hit';
-      defender.stateTimer = 16;
-      defender.animTime = 0;
+      defender.state = 'hit'; defender.stateTimer = 16; defender.animTime = 0;
     }
-
-    // Knockback
     const kb = type === 'special' ? 1.2 : (type === 'kick' ? 0.5 : 0.35);
     defender.vx = attacker.facing * kb;
     if (type === 'special') defender.vy = 0.4;
-
     spawnHitEffect(defender.x, defender.y + 1.6, defender.z, attacker === state.p1 ? 0xff6644 : 0x44aaff, type);
     updateHUD();
-
-    if (defender.hp <= 0 && !state.roundOver) {
-      setTimeout(() => endRound(attacker === state.p1 ? 1 : 2), 900);
-    }
+    if (defender.hp <= 0 && !state.roundOver) setTimeout(() => endRound(attacker === state.p1 ? 1 : 2), 900);
   }
 }
 
-// ============================================================
-//  EFEITOS
-// ============================================================
 const effects = [];
 function spawnHitEffect(x, y, z, color, type) {
   const size = type === 'special' ? 0.6 : 0.35;
-  const sphere = new THREE.Mesh(
-    new THREE.SphereGeometry(size, 12, 12),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 })
-  );
-  sphere.position.set(x, y, z);
-  scene.add(sphere);
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 12), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
+  sphere.position.set(x, y, z); scene.add(sphere);
   effects.push({ mesh: sphere, life: 1, maxLife: 1, type: 'hit' });
-
   const count = type === 'special' ? 14 : 6;
   for (let i = 0; i < count; i++) {
-    const p = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08, 6, 6),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 })
-    );
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
     p.position.set(x, y, z);
-    const angle = Math.random() * Math.PI * 2;
-    const speed = 0.15 + Math.random() * 0.2;
-    p.userData.vx = Math.cos(angle) * speed;
-    p.userData.vy = Math.random() * 0.25;
-    p.userData.vz = Math.sin(angle) * speed;
-    scene.add(p);
-    effects.push({ mesh: p, life: 0.8, maxLife: 0.8, type: 'particle' });
+    const angle = Math.random() * Math.PI * 2; const speed = 0.15 + Math.random() * 0.2;
+    p.userData = { vx: Math.cos(angle) * speed, vy: Math.random() * 0.25, vz: Math.sin(angle) * speed };
+    scene.add(p); effects.push({ mesh: p, life: 0.8, maxLife: 0.8, type: 'particle' });
   }
 }
 
 function updateEffects() {
   for (let i = effects.length - 1; i >= 0; i--) {
-    const e = effects[i];
-    e.life -= 0.04;
-    if (e.type === 'hit') {
-      e.mesh.scale.setScalar(1 + (1 - e.life / e.maxLife) * 2);
-      e.mesh.material.opacity = e.life / e.maxLife;
-    } else {
-      e.mesh.position.x += e.mesh.userData.vx;
-      e.mesh.position.y += e.mesh.userData.vy;
-      e.mesh.position.z += e.mesh.userData.vz;
-      e.mesh.userData.vy -= 0.02;
-      e.mesh.material.opacity = e.life / e.maxLife;
+    const e = effects[i]; e.life -= 0.04;
+    if (e.type === 'hit') { e.mesh.scale.setScalar(1 + (1 - e.life / e.maxLife) * 2); e.mesh.material.opacity = e.life / e.maxLife; }
+    else {
+      e.mesh.position.x += e.mesh.userData.vx; e.mesh.position.y += e.mesh.userData.vy; e.mesh.position.z += e.mesh.userData.vz;
+      e.mesh.userData.vy -= 0.02; e.mesh.material.opacity = e.life / e.maxLife;
     }
-    if (e.life <= 0) {
-      scene.remove(e.mesh);
-      e.mesh.geometry.dispose();
-      e.mesh.material.dispose();
-      effects.splice(i, 1);
-    }
+    if (e.life <= 0) { scene.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.material.dispose(); effects.splice(i, 1); }
   }
 }
 
 // ============================================================
-//  IA DO ROBÔ
+//  IA
 // ============================================================
 function updateCPU() {
   const p2 = state.p2, p1 = state.p1;
-  if (p2.state === 'hit' || p2.state === 'knockdown') return;
-  if (p2.state === 'punch' || p2.state === 'kick' || p2.state === 'special') return;
-
+  if (['hit','knockdown','punch','kick','special'].includes(p2.state)) return;
   state.cpuThinkTimer--;
-  const dx = p1.x - p2.x;
-  const dist = Math.abs(dx);
-
+  const dx = p1.x - p2.x, dist = Math.abs(dx);
   let moveDir = 0;
   if (dist > 2.1) moveDir = Math.sign(dx);
-  else if (dist < 1.2) {
-    if (Math.random() > state.cpuAggression) moveDir = -Math.sign(dx);
-  }
-
-  // Agachar ocasionalmente para defender
-  if ((p1.state === 'punch' || p1.state === 'kick') && dist < 2.5) {
-    if (Math.random() < state.cpuSkill * 0.5) {
-      p2.crouching = true;
-      p2.crouchTimer = 20;
-    }
+  else if (dist < 1.2 && Math.random() > state.cpuAggression) moveDir = -Math.sign(dx);
+  if ((p1.state === 'punch' || p1.state === 'kick') && dist < 2.5 && Math.random() < state.cpuSkill * 0.5) {
+    p2.crouching = true; p2.crouchTimer = 20;
   }
   if (p2.crouchTimer > 0) { p2.crouchTimer--; if (p2.crouchTimer === 0) p2.crouching = false; }
-
-  // Atacar
   if (state.cpuThinkTimer <= 0) {
     state.cpuThinkTimer = Math.max(4, state.cpuReaction + (Math.random() * 8 - 4));
     if (dist < 2.3 && Math.random() < state.cpuAggression) {
@@ -1029,67 +764,33 @@ function updateCPU() {
       else if (r < 0.9) tryAttack(p2, 'kick');
       else if (p2.specialCooldown <= 0 && Math.random() < state.cpuSkill) tryAttack(p2, 'special');
     }
-    // Pular ocasionalmente
     if (Math.random() < 0.05 && p2.y === 0) p2.vy = 0.38;
   }
-
   if (moveDir) p2.vx = moveDir * state.cpuSpeed;
 }
 
 // ============================================================
-//  FÍSICA + ATUALIZAÇÃO DE ANIMAÇÃO
+//  FÍSICA E ANIMAÇÃO
 // ============================================================
 function updateFighter(f, input, dt) {
-  const isP1 = f === state.p1;
-  const opponent = isP1 ? state.p2 : state.p1;
-
-  // Cooldowns
+  const opponent = f === state.p1 ? state.p2 : state.p1;
   if (f.attackCooldown > 0) f.attackCooldown--;
   if (f.specialCooldown > 0) f.specialCooldown--;
   if (f.hitFlash > 0) f.hitFlash -= 0.06;
-
-  // Estado
   if (f.stateTimer > 0) {
     f.stateTimer--;
     if (f.stateTimer === 0) {
-      if (f.state === 'punch' || f.state === 'kick' || f.state === 'special' ||
-          f.state === 'hit' || f.state === 'jump') {
-        f.state = 'idle';
-        f.animTime = 0;
-      } else if (f.state === 'knockdown') {
-        f.state = 'idle';
-        f.animTime = 0;
-        f.y = 0; f.vy = 0;
-      }
+      if (['punch','kick','special','hit','jump'].includes(f.state)) { f.state = 'idle'; f.animTime = 0; }
+      else if (f.state === 'knockdown') { f.state = 'idle'; f.animTime = 0; f.y = 0; f.vy = 0; }
     }
   }
-
-  const canMove = f.state === 'idle' || f.state === 'walk' || f.state === 'crouch';
-
-  // Movimento horizontal
+  const canMove = ['idle','walk','crouch'].includes(f.state);
   let moved = false;
   if (canMove && input) {
-    let moveX = 0;
-    if (input.left) moveX -= 1;
-    if (input.right) moveX += 1;
-
-    if (moveX !== 0) {
-      f.vx = moveX * 0.09;
-      if (f.state !== 'crouch') f.state = 'walk';
-      else f.state = 'walk'; // walk enquanto agachado
-      moved = true;
-    } else if (f.state === 'walk') {
-      f.state = 'idle';
-    }
-
-    // Pulo
-    if (input.jump && f.y === 0 && f.state !== 'crouch') {
-      f.vy = 0.38;
-      f.state = 'jump';
-      f.animTime = 0;
-    }
-
-    // Agachar
+    let moveX = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (moveX !== 0) { f.vx = moveX * 0.09; f.state = 'walk'; moved = true; }
+    else if (f.state === 'walk') f.state = 'idle';
+    if (input.jump && f.y === 0 && f.state !== 'crouch') { f.vy = 0.38; f.state = 'jump'; f.animTime = 0; }
     if (input.crouch && f.y === 0) {
       f.crouching = true;
       if (f.state === 'idle') { f.state = 'crouch'; f.animTime = 0; }
@@ -1097,106 +798,53 @@ function updateFighter(f, input, dt) {
       f.crouching = false;
       if (f.state === 'crouch') { f.state = 'idle'; f.animTime = 0; }
     }
-  } else {
-    f.vx *= 0.8;
-  }
+  } else f.vx *= 0.8;
 
-  // Facing
-  if (f.state !== 'hit' && f.state !== 'knockdown' && f.state !== 'punch' && f.state !== 'kick' && f.state !== 'special') {
+  if (!['hit','knockdown','punch','kick','special'].includes(f.state)) {
     const ddx = opponent.x - f.x;
     if (Math.abs(ddx) > 0.3) f.facing = Math.sign(ddx);
   }
-
-  // Aplicar física
-  f.x += f.vx;
-  f.z += f.vz;
-  f.vx *= 0.85;
-  f.vz *= 0.85;
-
-  f.y += f.vy;
-  f.vy -= 0.025;
+  f.x += f.vx; f.z += f.vz; f.vx *= 0.85; f.vz *= 0.85;
+  f.y += f.vy; f.vy -= 0.025;
   if (f.y <= 0) {
     if (f.state === 'jump' && f.animTime > 0.5) f.state = 'idle';
-    f.y = 0;
-    f.vy = 0;
+    f.y = 0; f.vy = 0;
   } else {
-    if (f.state !== 'jump' && f.state !== 'punch' && f.state !== 'kick' && f.state !== 'hit' && f.state !== 'special') {
-      f.state = 'jump';
-    }
+    if (!['jump','punch','kick','hit','special'].includes(f.state)) f.state = 'jump';
   }
-
-  // Limites arena
-  const r = 8;
-  const d = Math.sqrt(f.x*f.x + f.z*f.z);
+  const r = 8; const d = Math.sqrt(f.x*f.x + f.z*f.z);
   if (d > r) { f.x = (f.x/d)*r; f.z = (f.z/d)*r; }
-
-  // Progresso de animação
   f.animTime += dt * 0.03;
 
-  // Escolher pose-alvo com base no estado
   let targetPose;
   switch (f.state) {
     case 'walk': targetPose = ANIM.walk(f.animTime, f.facing); break;
     case 'jump': targetPose = ANIM.jump(1 - Math.min(1, f.y / 1.5)); break;
     case 'crouch': targetPose = ANIM.crouch(); break;
-    case 'punch': {
-      const p = Math.min(1, 1 - f.stateTimer / 24);
-      targetPose = ANIM.punch(p);
-      break;
-    }
-    case 'kick': {
-      const p = Math.min(1, 1 - f.stateTimer / 32);
-      targetPose = ANIM.kick(p);
-      break;
-    }
-    case 'special': {
-      const p = Math.min(1, 1 - f.stateTimer / 60);
-      targetPose = ANIM.special(p);
-      break;
-    }
-    case 'hit': {
-      const p = Math.min(1, 1 - f.stateTimer / 16);
-      targetPose = ANIM.hit(p);
-      break;
-    }
-    case 'knockdown': {
-      const p = Math.min(1, 1 - f.stateTimer / 120);
-      targetPose = ANIM.knockdown(Math.min(1, p * 3));
-      break;
-    }
+    case 'punch': targetPose = ANIM.punch(Math.min(1, 1 - f.stateTimer / 24)); break;
+    case 'kick': targetPose = ANIM.kick(Math.min(1, 1 - f.stateTimer / 32)); break;
+    case 'special': targetPose = ANIM.special(Math.min(1, 1 - f.stateTimer / 60)); break;
+    case 'hit': targetPose = ANIM.hit(Math.min(1, 1 - f.stateTimer / 16)); break;
+    case 'knockdown': targetPose = ANIM.knockdown(Math.min(1, (1 - f.stateTimer / 120) * 3)); break;
     case 'victory': targetPose = ANIM.victory(f.animTime); break;
     default: targetPose = ANIM.idle(f.animTime);
   }
 
-  // Interpolação suave para a pose alvo
-  const speed = (f.state === 'punch' || f.state === 'kick' || f.state === 'special' || f.state === 'hit') ? 0.55 : 0.35;
+  const speed = ['punch','kick','special','hit'].includes(f.state) ? 0.55 : 0.35;
   lerpPose(f.currentPose, targetPose, speed);
-
-  // Aplicar pose ao mesh
   applyPose(f.mesh, f.currentPose);
 
-  // Posição global do mesh
-  f.mesh.position.x = f.x;
-  f.mesh.position.z = f.z;
+  f.mesh.position.x = f.x; f.mesh.position.z = f.z;
   f.mesh.position.y = f.y + (f.currentPose.rootY || 0);
-
-  // Orientação
   f.mesh.rotation.y = f.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
-  if (f.currentPose.rootTilt) {
-    f.mesh.rotation.z = f.currentPose.rootTilt * f.facing;
-  } else {
-    f.mesh.rotation.z = 0;
-  }
+  if (f.currentPose.rootTilt) f.mesh.rotation.z = f.currentPose.rootTilt * f.facing;
+  else f.mesh.rotation.z = 0;
 
-  // Flash de dano
   const r2 = f.mesh.userData.rig;
-  const torsoMesh = r2.torso.children[0];
-  const headMesh = r2.head.children[0];
+  const torsoMesh = r2.torso.children[0], headMesh = r2.head.children[0];
   if (f.hitFlash > 0) {
-    torsoMesh.material.emissive = new THREE.Color(0xff0000);
-    torsoMesh.material.emissiveIntensity = f.hitFlash;
-    headMesh.material.emissive = new THREE.Color(0xff0000);
-    headMesh.material.emissiveIntensity = f.hitFlash;
+    torsoMesh.material.emissive = new THREE.Color(0xff0000); torsoMesh.material.emissiveIntensity = f.hitFlash;
+    headMesh.material.emissive = new THREE.Color(0xff0000); headMesh.material.emissiveIntensity = f.hitFlash;
   } else {
     torsoMesh.material.emissive = new THREE.Color(0x000000);
     headMesh.material.emissive = new THREE.Color(0x000000);
@@ -1204,7 +852,7 @@ function updateFighter(f, input, dt) {
 }
 
 // ============================================================
-//  HUD
+//  HUD & FIM
 // ============================================================
 function updateHUD() {
   document.getElementById('hpP1').style.width = state.p1.hp + '%';
@@ -1215,42 +863,24 @@ function updateHUD() {
   document.getElementById('roundNum').textContent = 'ROUND ' + state.round;
 }
 
-// ============================================================
-//  FIM DE ROUND
-// ============================================================
 function endRound(winner) {
   if (state.roundOver) return;
-  state.roundOver = true;
-  state.running = false;
-
-  // Pose de vitória para o vencedor
+  state.roundOver = true; state.running = false;
   const winnerF = winner === 1 ? state.p1 : state.p2;
-  winnerF.state = 'victory';
-  winnerF.animTime = 0;
-
+  winnerF.state = 'victory'; winnerF.animTime = 0;
   const announce = document.getElementById('announce');
-  const winnerName = winner === 1 ? 'JOGADOR 1' : (state.mode === 'cpu' ? 'ROBÔ' : 'JOGADOR 2');
   announce.textContent = 'K.O.!';
   announce.style.color = winner === 1 ? '#ff4444' : '#44aaff';
   announce.classList.add('show');
-
   setTimeout(() => {
     announce.classList.remove('show');
-    if (state.round < 3) {
-      state.round++;
-      resetRound();
-      startCountdown();
-    } else {
-      showResult(winner);
-    }
+    if (state.round < 3) { state.round++; resetRound(); startCountdown(); }
+    else showResult(winner);
   }, 2200);
 }
 
 function showResult(winner) {
-  const result = document.getElementById('result');
-  const title = document.getElementById('resultTitle');
-  const sub = document.getElementById('resultSub');
-
+  const result = document.getElementById('result'), title = document.getElementById('resultTitle'), sub = document.getElementById('resultSub');
   if (state.mode === 'cpu') {
     if (winner === 1) { title.textContent = 'DERROTA'; title.style.color = '#ff4444'; sub.textContent = 'O robô venceu a luta'; }
     else { title.textContent = 'VITÓRIA!'; title.style.color = '#44aaff'; sub.textContent = 'Você venceu a luta'; }
@@ -1263,25 +893,25 @@ function showResult(winner) {
 }
 
 // ============================================================
-//  LOOP
+//  LOOP PRINCIPAL
 // ============================================================
 let lastTime = performance.now();
 function animate() {
   requestAnimationFrame(animate);
-  const now = performance.now();
-  const dt = Math.min((now - lastTime) / 16.67, 3);
-  lastTime = now;
-
+  const now = performance.now(); const dt = Math.min((now - lastTime) / 16.67, 3); lastTime = now;
   const t = now * 0.001;
-  animatedCrystals.forEach(c => {
-    c.position.y = c.userData.baseY + Math.sin(t * 1.5 + c.userData.phase) * 0.5;
-    c.rotation.y += 0.01;
-  });
+  animatedCrystals.forEach(c => { c.position.y = c.userData.baseY + Math.sin(t * 1.5 + c.userData.phase) * 0.5; c.rotation.y += 0.01; });
 
-  if (state.running || state.roundOver) {
+  // --- CORREÇÃO DA CÂMERA AQUI ---
+  if (state.p1 && state.p2) {
     const midX = (state.p1.x + state.p2.x) / 2;
-    camera.position.x += (midX * 0.35 - camera.position.x) * 0.05;
-    camera.lookAt(midX, 1.5, 0);
+    // Câmera fica mais alta e mais afastada. Segue suavemente o centro da luta.
+    camera.position.x += (midX * 0.3 - camera.position.x) * 0.05;
+    // Altura fixa (y=9) e distância fixa (z=13)
+    camera.position.y = 9; 
+    camera.position.z = 13;
+    // Olha para o centro da arena onde os lutadores estão
+    camera.lookAt(midX * 0.3, 1.5, 0);
   }
 
   if (state.running) {
@@ -1292,37 +922,20 @@ function animate() {
       endRound(w);
     }
     updateHUD();
-
-    const p1Input = {
-      left: state.keys['a'], right: state.keys['d'],
-      jump: state.keys['w'], crouch: state.keys['s']
-    };
-
+    const p1Input = { left: state.keys['a'], right: state.keys['d'], jump: state.keys['w'], crouch: state.keys['s'] };
     let p2Input = null;
-    if (state.mode === 'local') {
-      p2Input = {
-        left: state.keys['arrowleft'], right: state.keys['arrowright'],
-        jump: state.keys['arrowup'], crouch: state.keys['arrowdown']
-      };
-    } else {
-      updateCPU();
-      p2Input = { left: false, right: false, jump: false, crouch: state.p2.crouching };
-    }
-
+    if (state.mode === 'local') p2Input = { left: state.keys['arrowleft'], right: state.keys['arrowright'], jump: state.keys['arrowup'], crouch: state.keys['arrowdown'] };
+    else { updateCPU(); p2Input = { left: false, right: false, jump: false, crouch: state.p2.crouching }; }
     updateFighter(state.p1, p1Input, dt);
     updateFighter(state.p2, p2Input, dt);
   } else if (state.p1 && state.p2) {
-    // Atualiza animações idle mesmo parado (para piscar, respirar)
     updateFighter(state.p1, { left:false,right:false,jump:false,crouch:false }, dt);
     updateFighter(state.p2, { left:false,right:false,jump:false,crouch:false }, dt);
   }
-
   updateEffects();
   renderer.render(scene, camera);
 }
 animate();
-
-document.getElementById('loading').textContent = 'Pronto! Escolha um modo de jogo';
 </script>
 </body>
 </html>
